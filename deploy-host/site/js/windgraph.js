@@ -121,7 +121,7 @@
     function earliest(from, to, t0, opts) {
         const { M } = dep();
         const o = opts || {};
-        const horizon = (o.horizonDays === undefined) ? 365 : o.horizonDays;
+        const horizon = (o.horizonDays === undefined) ? 730 : o.horizonDays;  // 365 мало для Юпитер→Сатурн
         const step = (o.stepDays === undefined) ? 5 : o.stepDays;
         const nodes = Object.keys(M.TABLES.bodies || {});
         const edges = [];
