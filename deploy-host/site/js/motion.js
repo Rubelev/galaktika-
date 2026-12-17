@@ -142,8 +142,13 @@
         if (!b) return null;
         const days = ((tMs === undefined ? gameTimeMs : tMs) - TABLES.time.epochMs) / TABLES.time.dayMs;
         const M = ((b.epoch + (days / b.period) * 360) % 360) * Math.PI / 180;
-        const nu = M + (2 * b.e - 0.25 * b.e * b.e * b.e) * Math.sin(M)
-                     + 1.25 * b.e * b.e * Math.sin(2 * M);
+        // Кеплер: M = E − e·sin E → истинная аномалия (точно, Ньютон)
+        let E = M;
+        for (let _k = 0; _k < 30; _k++) {
+            const _d = (E - b.e * Math.sin(E) - M) / (1 - b.e * Math.cos(E));
+            E -= _d; if (Math.abs(_d) < 1e-12) break;
+        }
+        const nu = 2 * Math.atan2(Math.sqrt(1 + b.e) * Math.sin(E / 2), Math.sqrt(1 - b.e) * Math.cos(E / 2));
         const r = b.a * (1 - b.e * b.e) / (1 + b.e * Math.cos(nu));
         const rPx = orbitPx(r);
         return { x: Math.cos(nu) * rPx, y: Math.sin(nu) * rPx, size: b.size, au: r };
