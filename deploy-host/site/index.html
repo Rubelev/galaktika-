@@ -180,7 +180,7 @@
 <div id="control-panel-container" style="display:none;">
     <div class="control-panel">
         <div class="datetime-box"><div class="datetime-date" id="live-date"></div><div class="datetime-time" id="live-time"></div><div id="user-info" style="font-size: 16px; font-weight: bold; color: #2ecc71; margin-top: 5px;"></div><div id="user-faction" style="font-size: 12px; color: #8ab4f8; margin-top: 2px;"></div><div class="title">Солнечная система</div><button onclick="logout()" style="margin-top:8px; background:none; border:none; color:#ff6b6b; cursor:pointer; font-size:12px; text-decoration: underline;">Выйти</button></div>
-        <div class="time-control" id="time-control-panel" style="display: none;"><div style="display:flex; gap:4px; margin-bottom:8px;"><button class="mode-btn" id="pause-btn" data-mode="pause" onclick="setTimeMode('pause')">⏸</button><button class="mode-btn" data-mode="hour" onclick="setTimeMode('hour')">1ч</button><button class="mode-btn" data-mode="sixh" onclick="setTimeMode('sixh')">6ч</button><button class="mode-btn test-only" data-mode="day" onclick="setTimeMode('day')">1д</button><button class="mode-btn test-only" data-mode="year" onclick="setTimeMode('year')">1г</button></div><div style="display:flex; gap:6px; align-items:center;"><input type="number" id="time-scale" value="60" min="0.1" max="31557600" /><button class="action-btn apply-btn" onclick="applyTimeScale()">Применить</button><button class="action-btn reset-btn" onclick="resetToRealTime()">Сейчас</button></div></div>
+        <div class="time-control" id="time-control-panel" style="display: none;"><div style="display:flex; gap:4px; margin-bottom:8px;"><button class="mode-btn" id="pause-btn" data-mode="pause" onclick="setTimeMode('pause')">⏸</button><button class="mode-btn" data-mode="tenm" onclick="setTimeMode('tenm')">10м</button><button class="mode-btn" data-mode="hour" onclick="setTimeMode('hour')">1ч</button><button class="mode-btn" data-mode="sixh" onclick="setTimeMode('sixh')">6ч</button><button class="mode-btn test-only" data-mode="day" onclick="setTimeMode('day')">1д</button><button class="mode-btn test-only" data-mode="year" onclick="setTimeMode('year')">1г</button></div><div style="display:flex; gap:6px; align-items:center;"><input type="number" id="time-scale" value="60" min="0.1" max="31557600" /><button class="action-btn apply-btn" onclick="applyTimeScale()">Применить</button><button class="action-btn reset-btn" onclick="resetToRealTime()">Сейчас</button></div></div>
         <div class="nav-controls"><div class="d-pad"><button class="d-btn up" onclick="moveView('up')">▲</button><button class="d-btn left" onclick="moveView('left')">◀</button><button class="d-btn center" onclick="solarReset()">•</button><button class="d-btn right" onclick="moveView('right')">▶</button><button class="d-btn down" onclick="moveView('down')">▼</button></div><div class="zoom-controls"><div class="tilt-row"><input type="range" id="tilt-slider" min="-85" max="85" value="0" oninput="updateTilt(this.value)"></div><div class="zoom-row"><button type="button" class="zoom-btn" onclick="solarZoomOut()">-</button><div class="zoom-btn zoom-text" id="scale-text">1.0x</div><button type="button" class="zoom-btn" onclick="solarZoomIn()">+</button></div></div></div>
     </div>
 </div>
@@ -232,8 +232,9 @@
     <script src="js/sailmap.js?v=3"></script>
     <script src="js/speedmodel.js?v=2"></script>
     <script src="js/pv-boot.js?v=2"></script>
-    <script src="js/motion.js?v=11"></script>
-    <script src="js/motion-core.js?v=5"></script>
+    <script src="js/motion.js?v=14"></script>
+    <script src="js/motion-core.js?v=6"></script>
+    <script src="js/objects-center.js?v=1"></script>
     <script src="js/scene-canvas.js?v=2"></script>
     <script src="js/battle-live.js?v=2"></script>
     <script src="js/qa.js?v=2"></script>
@@ -267,7 +268,7 @@
     <script src="js/players-online.js?v=2"></script>
     <script src="js/build-sync.js?v=6"></script>
     <script src="js/event-sandbox.js?v=3"></script>
-    <script src="js/solar.js?v=1305"></script>
+    <script src="js/solar.js?v=1309"></script>
     <script src="js/payments.js?v=3"></script>
     <script src="js/colony.js?v=15"></script>
     <script src="js/ranks.js?v=2"></script>

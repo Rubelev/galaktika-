@@ -5037,7 +5037,7 @@ const GAME_OFFSET_MS = (() => {
 })();
 // По умолчанию 1 секунда реального времени = 1 игровая МИНУТА (60×).
 // Было 3600× (1 с = 1 час) — планеты крутились слишком быстро и «не читались».
-const DEFAULT_TIME_SCALE = 3600;  // 1 с реального = 1 час игрового (решено 17.12)
+const DEFAULT_TIME_SCALE = 600;   // 1 с реального = 10 минут игрового (снижено 17.12 вечером: было 3600)
 // Ускоренное время (1ч, 1д, 1г) — инструмент тестирования, а не игровая механика.
 // Включается только флагом ?test=1, на локальном хосте или админом.
 const TIME_TEST_MODE = (() => {
@@ -5067,6 +5067,7 @@ window.setTimeMode = (mode) => {
     if (mode === 'pause') scaleValue = 0;
     if (mode === 'real') scaleValue = 1;      // 1 секунда = 1 секунда
     if (mode === 'min') scaleValue = 60;
+    if (mode === 'tenm') scaleValue = 600;
     if (mode === 'hour') scaleValue = 3600;
     if (mode === 'sixh') scaleValue = 21600;
     if (mode === 'day') scaleValue = 86400;
@@ -5084,6 +5085,7 @@ window.setTimeMode = (mode) => {
 function modeForScale(value) {
     if (value === 1) return 'real';
     if (value === 60) return 'min';
+    if (value === 600) return 'tenm';
     if (value === 3600) return 'hour';
     if (value === 21600) return 'sixh';
     if (value === 86400) return 'day';
@@ -8232,7 +8234,8 @@ function updateCivilTraffic() {
     if (scene2 && civilLayer && civilLayer.parentNode !== scene2) {
         scene2.appendChild(civilLayer);
     }
-    const t = simulatedTime / 1000;                      // игровые секунды
+    const t = simulatedTime / 1000 / Math.max(1, timeScale);   // ЕДИНЫЙ ЦЕНТР: гражданский трафик от timeScale
+    const tSec = t;
     // Индекс планеты мог устареть после пересборки planetNodes — тогда борт
     // «отклеивался» и висел в стороне. Привязываем по названию из подписи.
     const PID_BY_NAME = { 'Земля': 'earth', 'Марс': 'mars', 'Юпитер': 'jupiter', 'Сатурн': 'saturn' };
@@ -8260,7 +8263,7 @@ function updateCivilTraffic() {
                 baseX = Math.cos(a0) * (n.radius || 200);
                 baseY = Math.sin(a0) * (n.radius || 200);
             }
-            const ang = it.phase + (simulatedTime / 1000 / 2400) * Math.PI * 2 * it.speed;
+            const ang = it.phase + (t / 2400) * Math.PI * 2 * it.speed;
             // радиус платформы жёстко ограничен: иначе она уезжает «в пустоту»
             const pr = Math.min(34, Math.max(12, it.radius || 20));
             const px0 = baseX + Math.cos(ang) * pr;
@@ -8295,7 +8298,7 @@ function updateCivilTraffic() {
                 my = Math.sin(a1) * (mn.radius || 30);
             }
             // пинг-понг: 0 — планета, 1 — луна
-            const tt = (simulatedTime / 1000 / 900 * it.speed + it.phase) % 2;
+            const tt = (t / 900 * it.speed + it.phase) % 2;
             let f = tt < 1 ? tt : 2 - tt;
             // не заходить в диск луны и планеты: 15% пути — стоянка на орбите
             f = 0.15 + f * 0.70;
@@ -8313,9 +8316,9 @@ function updateCivilTraffic() {
             // -> доставка проданного лота покупателю.
             const RAID = 700, HOME = 380, FEAST = 260, DELIVER = 420;
             const CYCLE = RAID + HOME + FEAST + DELIVER;
-            const tm = ((simulatedTime / 1000) + (it.phase || 0) * 500) % CYCLE;
+            const tm = ((t) + (it.phase || 0) * 500) % CYCLE;
             const LOOT = ['артефакт «Клинок Ро»', 'контейнер чипов', 'ящик редкозёма', 'капсула с данными'];
-            const cycleNo = Math.floor(((simulatedTime / 1000) + (it.phase || 0) * 500) / CYCLE);
+            const cycleNo = Math.floor(((t) + (it.phase || 0) * 500) / CYCLE);
             const base = planetPoint('jupiter');
             if (!base) continue;
             const d = Math.hypot(base.x, base.y) || 1;
@@ -8325,7 +8328,7 @@ function updateCivilTraffic() {
             let px = homeP.x, py = homeP.y, heading = 0, carrying = false, feast = false, delivering = false;
             if (victim && tm < RAID) {
                 // набег: крадётся у жертвы по малой орбите
-                const a = (simulatedTime / 1000 / 300 + (it.phase || 0)) * Math.PI * 2;
+                const a = (t / 300 + (it.phase || 0)) * Math.PI * 2;
                 const r = 22 + (it.idx || 0) * 4;
                 px = victim.x + Math.cos(a) * r;
                 py = victim.y + Math.sin(a) * r;
@@ -8430,8 +8433,8 @@ function updateCivilTraffic() {
             // иначе борт пролетал ~270 px за 420 с (29 px/45с) — пояс «летал» в 30 раз быстрее.
             const dest0 = it.destId || 'earth';
             const P0 = planetPoint(dest0);
-            const beltP0 = { x: Math.cos((simulatedTime / 1000 / (it.beltPeriod || 60000) + (it.phase || 0)) * Math.PI * 2) * it.radius,
-                             y: Math.sin((simulatedTime / 1000 / (it.beltPeriod || 60000) + (it.phase || 0)) * Math.PI * 2) * it.radius };
+            const beltP0 = { x: Math.cos((t / (it.beltPeriod || 60000) + (it.phase || 0)) * Math.PI * 2) * it.radius,
+                             y: Math.sin((t / (it.beltPeriod || 60000) + (it.phase || 0)) * Math.PI * 2) * it.radius };
             const distPx0 = P0 ? Math.hypot(P0.x - beltP0.x, P0.y - beltP0.y) : 0;
             // ФИЗИКА: время рейса = кинематика грузового класса
             const beltKm = distPx0 * 808649;
@@ -8439,11 +8442,11 @@ function updateCivilTraffic() {
                 ? Math.max(60, Math.round(window.Motion.kinSec(beltKm, 'hauler')))
                 : Math.max(420, Math.round(distPx0 * 45 / 60) * 60);
             const CYCLE = MINE + FLY + 600;
-            const tm = ((simulatedTime / 1000) + (it.phase || 0) * 300) % CYCLE;
+            const tm = ((t) + (it.phase || 0) * 300) % CYCLE;
             // период обхода пояса — из правила «не быстрее 1 px за 45 с»:
             // 2πR / (1/45) = 2πR·45 секунд. Было 2400 с → 2,14 c.
             const beltPeriod = Math.max(2400, 2 * Math.PI * Math.abs(it.radius || 200) * 45);
-            const a = (simulatedTime / 1000 / beltPeriod + (it.phase || 0)) * Math.PI * 2;
+            const a = (t / beltPeriod + (it.phase || 0)) * Math.PI * 2;
             const beltP = { x: Math.cos(a) * it.radius, y: Math.sin(a) * it.radius };
             const destId = it.destId || (it.targetId = it.targetId || (Math.random() < 0.5 ? 'earth' : 'mars'));
             const P = planetPoint(destId);

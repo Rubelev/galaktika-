@@ -110,7 +110,7 @@ function motion_sail_season_factor($tSec) {
 function motion_sail_time($km, $cls, $dx, $dy) {
     $c = isset(MOTION_SAIL_CLS[$cls]) ? MOTION_SAIL_CLS[$cls] : MOTION_SAIL_CLS['light'];
     $full = motion_sail_wind_mag();
-    $wEff = ($dx === null) ? $full : abs(motion_sail_wind_along($dx, $dy));
+    $wEff = ($dx === null) ? $full : (($full + motion_sail_wind_along($dx, $dy)) / 2.0);
     $wEff *= motion_sail_season_factor(time());
     if (!($wEff > $full * 0.02)) return 1e12;
     $a = motion_sail_a0($c['mass'], $c['share'], $wEff);
