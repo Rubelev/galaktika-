@@ -179,7 +179,21 @@
                     r.windowWaitMs = w.waitDays * 86400000;
                     r.windowTripMs = w.tripDays * 86400000;
                     r.span = (P.load + P.takeoff + (w.waitDays + w.tripDays) * 86400 + P.unload) * 1000;
-                } else { r.span = 30 * 86400000; }
+                } else {
+                    r.span = 30 * 86400000;
+                    // initRouteSpans выполняется до window.Motion=... → WindGraph не видит Motion.
+                    // Откладываем расчёт окна на setTimeout(0), когда Motion уже экспортирован.
+                    try { setTimeout(function () {
+                        try {
+                            if (!window.WindGraph) return;
+                            var ww = window.WindGraph.bestDeparture(r.from, r.to, Date.now() / 1000, r.art || 'jet_scout', 730, 15);
+                            if (ww) {
+                                r.windowWaitMs = ww.waitDays * 86400000; r.windowTripMs = ww.tripDays * 86400000;
+                                r.span = (P.load + P.takeoff + (ww.waitDays + ww.tripDays) * 86400 + P.unload) * 1000;
+                            }
+                        } catch (e2) {}
+                    }, 0); } catch (e) {}
+                }
                 return;
             }
             r.prof = prof0;
