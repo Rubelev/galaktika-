@@ -40,7 +40,19 @@ const ROUTES = [
 const SPEED_RATING_TO_KM_S = 25;
 const G0 = 9.80665;
 
+function dsGame() {
+    return (typeof window !== 'undefined' && window.DarkSailGame) ? window.DarkSailGame : null;
+}
+function fleetSail(rating) {
+    const G = dsGame();
+    if (!G) return null;
+    const r = (typeof rating === 'number' && rating > 0) ? rating : 2.0;
+    return G.ship('light', { mass: 100, share: Math.max(0.1, Math.min(1, r / 4)) });
+}
 function cruiseKmS(rating) {
+    // Тёмный парус: потолок — скорость ветра (116,4 км/с в плоскости эклиптики).
+    const G = dsGame();
+    if (G) return G.WIND_MAG;
     const r = (typeof rating === 'number' && rating > 0) ? rating : 2.0;
     return r * SPEED_RATING_TO_KM_S;
 }
@@ -48,6 +60,11 @@ function cruiseKmS(rating) {
 // Разгон борта, м/с². Тягач тянет медленно, курьер — резко.
 // 0.25 g при рейтинге 2.0; разведчик 3.0 → 0.37 g; тягач 1.2 → 0.15 g.
 function accelMs(rating) {
+    const G = dsGame();
+    if (G) {
+        const sh = fleetSail(rating);
+        return G.a0(sh, G.WIND_MAG);
+    }
     const r = (typeof rating === 'number' && rating > 0) ? rating : 2.0;
     return 0.25 * G0 * (r / 2.0);
 }
@@ -64,6 +81,14 @@ function assistsGain(assists) {
 //   если разгон и торможение занимают весь путь:  t = 2·√(d/a)
 //   если есть маршевый участок:                  t = 2·(v/a) + (d − v²/a)/v
 function flightSeconds(distKm, rating, assists) {
+    const G = dsGame();
+    if (G) {
+        // Тёмный парус: ветер — единственный источник тяги. Манёвры (assists)
+        // дают прирост эффективной скорости ветра, но не выше потолка 2D-ветра.
+        const sh = fleetSail(rating);
+        const wEff = Math.min(G.WIND_MAG, G.WIND_MAG * assistsGain(assists));
+        return G.timeForDistance(Math.max(1, distKm), sh, wEff);
+    }
     const d = Math.max(1, distKm * 1000);
     const a = accelMs(rating);
     const vmax = cruiseKmS(rating) * 1000 * assistsGain(assists);
@@ -74,6 +99,12 @@ function flightSeconds(distKm, rating, assists) {
 
 // пиковая скорость рейса, км/с — для подписи
 function peakKmS(distKm, rating, assists) {
+    const G = dsGame();
+    if (G) {
+        const wEff = Math.min(G.WIND_MAG, G.WIND_MAG * assistsGain(assists));
+        // к моменту прибытия скорость близка к терминальной (если путь длинный)
+        return wEff;
+    }
     const d = Math.max(1, distKm * 1000);
     const a = accelMs(rating);
     const vmax = cruiseKmS(rating) * 1000 * assistsGain(assists);
@@ -180,6 +211,8 @@ function flightPhases(distKm, rating, assists) {
 // Берём простую модель: 1 т топлива на каждые 120 км/с прироста скорости
 // и на каждые 100 млн км маршевого участка.
 function fuelTons(distKm, rating, assists) {
+    // В модели «Тёмного паруса» топливо не нужно: энергия берётся из ветра.
+    if (dsGame()) return 0;
     const vmax = cruiseKmS(rating) * assistsGain(assists);
     const coastMkm = Math.max(0, (distKm - 3_000_000) / 1e8);
     return Math.max(2, Math.round(vmax * 2.2 + coastMkm * 6));

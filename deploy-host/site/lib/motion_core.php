@@ -66,7 +66,56 @@ const MOTION_CLASS_SPEC = array(
     'heavy'   => array('a' => 15,  'vc' => 0.10),
 );
 
-function motion_leg_duration_sec($km, $cls) {
+// ---------- Тёмный парус (1:1 с js/dark-sail-game.js) ----------
+const MOTION_SAIL_RHO = 5.35e-22;
+const MOTION_SAIL_CD = 1.0;
+const MOTION_SAIL_C = 1e12;
+const MOTION_SAIL_AREA_PER_TON = 347.0;
+const MOTION_SAIL_WIND_X = -113.6;
+const MOTION_SAIL_WIND_Y = 25.5;
+const MOTION_SAIL_CLS = array(
+    'fighter' => array('mass' => 120, 'share' => 1.00),
+    'light'   => array('mass' => 45,  'share' => 0.40),
+    'hauler'  => array('mass' => 320, 'share' => 0.30),
+    'heavy'   => array('mass' => 260, 'share' => 0.30),
+);
+
+function motion_sail_wind_mag() {
+    return sqrt(MOTION_SAIL_WIND_X * MOTION_SAIL_WIND_X + MOTION_SAIL_WIND_Y * MOTION_SAIL_WIND_Y);
+}
+function motion_sail_wind_along($dx, $dy) {
+    $len = sqrt($dx * $dx + $dy * $dy);
+    if ($len <= 0) $len = 1.0;
+    return (MOTION_SAIL_WIND_X * $dx + MOTION_SAIL_WIND_Y * $dy) / $len;
+}
+function motion_sail_a0($mass, $share, $wEff) {
+    $coh = MOTION_SAIL_C * $share;
+    $aGeom = MOTION_SAIL_AREA_PER_TON * $mass;
+    $full = motion_sail_wind_mag() * 1000.0;
+    return MOTION_SAIL_CD * MOTION_SAIL_RHO * $full * ($wEff * 1000.0) * $coh * $aGeom / ($mass * 1000.0);
+}
+function motion_sail_time($km, $cls, $dx, $dy) {
+    $c = isset(MOTION_SAIL_CLS[$cls]) ? MOTION_SAIL_CLS[$cls] : MOTION_SAIL_CLS['light'];
+    $full = motion_sail_wind_mag();
+    $wEff = ($dx === null) ? $full : abs(motion_sail_wind_along($dx, $dy));
+    if (!($wEff > $full * 0.02)) return 1e12;
+    $a = motion_sail_a0($c['mass'], $c['share'], $wEff);
+    $vw = $wEff * 1000.0;
+    $S = max(1.0, $km * 1000.0);
+    $lo = 0.0; $hi = max(1e3, $S / $vw * 1.0001 + 1e12);
+    for ($i = 0; $i < 200; $i++) {
+        $mid = ($lo + $hi) / 2.0;
+        $s = $vw * $mid - ($vw * $vw / $a) * log(1.0 + $a * $mid / $vw);
+        if ($s < $S) $lo = $mid; else $hi = $mid;
+    }
+    return ($lo + $hi) / 2.0;
+}
+
+function motion_leg_duration_sec($km, $cls, $dx = null, $dy = null) {
+    return motion_sail_time($km, $cls, $dx, $dy);
+}
+
+function motion_leg_duration_sec_old($km, $cls) {
     $spec = isset(MOTION_CLASS_SPEC[$cls]) ? MOTION_CLASS_SPEC[$cls] : MOTION_CLASS_SPEC['light'];
     $a = $spec['a'];
     $vmax = MOTION_C_KM_S * min($spec['vc'], 0.95);
@@ -82,7 +131,7 @@ function motion_leg_duration_ms($from, $to, $cls, $limits = array()) {
     $lenPx = sqrt($dx * $dx + $dy * $dy);
     if ($lenPx <= 0) $lenPx = 1.0;
     $km = $lenPx * MOTION_KM_PER_PX;
-    return motion_leg_duration_sec($km, $cls) * 1000.0;
+    return motion_leg_duration_sec($km, $cls, $dx, $dy) * 1000.0;
 }
 
 // ---------- БАЗОВЫЕ КОМАНДЫ ----------

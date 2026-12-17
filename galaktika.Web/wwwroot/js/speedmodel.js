@@ -40,6 +40,13 @@
     };
 
     function speedKmS(id, opts) {
+        // Тёмный парус: потолок скорости — проекция ветра (116,4 км/с).
+        if (typeof window !== 'undefined' && window.DarkSailGame) {
+            return Math.round(window.DarkSailGame.WIND_MAG * 10) / 10;
+        }
+        return speedKmSOld(id, opts);
+    }
+    function speedKmSOld(id, opts) {
         const def = FLEET[id];
         if (!def) return null;
         const o = opts || {};

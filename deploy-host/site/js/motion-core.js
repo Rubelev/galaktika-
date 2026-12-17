@@ -52,7 +52,19 @@
     // Длительность перелёта по КИНЕМАТИКЕ:
     // разгон до vmax, крейсер, торможение. Если vmax не достигается —
     // чистый разгон-торможение (t = 2·sqrt(d/a)).
-    function legDurationSec(km, cls) {
+    // Тёмный парус: та же модель, что в dark-sail-game.js (клиент = сервер).
+    function legDurationSec(km, cls, dirX, dirY) {
+        const G = (typeof window !== 'undefined' && window.DarkSailGame) || (typeof globalThis !== 'undefined' && globalThis.DarkSailGame);
+        if (G) {
+            const sh = G.ship(cls || 'light', {});
+            const wEff = (typeof dirX === 'number' && typeof dirY === 'number')
+                ? Math.abs(G.windAlong(dirX, dirY)) : G.WIND_MAG;
+            if (!(wEff > G.WIND_MAG * 0.02)) return 1e12;
+            return G.timeForDistance(km, sh, wEff);
+        }
+        return legDurationSecNew(km, cls);
+    }
+    function legDurationSecNew(km, cls) {
         const spec = CLASS_SPEC[cls] || CLASS_SPEC.light;
         const a = spec.accelKmS2;                       // км/с²
         const vmax = Math.min(C_KM_S * spec.vmaxC, C_KM_S * 0.95);   // км/с
@@ -66,7 +78,7 @@
         const dx = to.x - from.x, dy = to.y - from.y;
         const lenPx = Math.hypot(dx, dy) || 1;
         const km = lenPx * KM_PER_PX;
-        return (legDurationSec(km, cls) * 1000) / TIME_SCALE;
+        return (legDurationSec(km, cls, dx, dy) * 1000) / TIME_SCALE;
     }
 
     // ---------- РЕГИСТР КОМАНД ----------

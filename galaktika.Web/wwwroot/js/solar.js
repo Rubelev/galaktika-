@@ -5508,11 +5508,14 @@ window.deleteUser = (email) => { usersDB = usersDB.filter(u => u.email !== email
 // предельная скорость и разгон — технологии разные, и это видно в цифрах.
 const SPEED_UNIT = 7;
 
+// ДВИГАТЕЛИ — ТОЛЬКО МАНЁВРОВЫЕ (с 17.12.2026): старт, посадка, орбита, стыковка.
+// Межпланетный ход — тёмный парус (js/dark-sail.js), двигатель в нём не участвует.
+// vmax/accel — маневровые у.е. (тяга/масса), а не крейсерская скорость.
 const DRIVES = {
-    jet: { name: 'Реактивный', color: '#ff9a4d', vmax: 3.2, accel: 2.4, note: 'дёшево и тяговито, но прожорливо' },
-    ion: { name: 'Ионный', color: '#4fd8ff', vmax: 2.4, accel: 0.8, note: 'экономичный, дальний ход, слабая тяга' },
-    plasma: { name: 'Плазменный', color: '#b06bff', vmax: 5.6, accel: 4.2, note: 'самый быстрый, горячий и дорогой' },
-    grav: { name: 'Гравитационный', color: '#7dffb0', vmax: 2.8, accel: 1.6, note: 'тяжёлый ход, броня и плавность' }
+    jet: { name: 'Реактивный', color: '#ff9a4d', vmax: 3.2, accel: 2.4, maneuver: 'старт/посадка', note: 'манёвр: дешёвая тяга, прожорлив' },
+    ion: { name: 'Ионный', color: '#4fd8ff', vmax: 2.4, accel: 0.8, maneuver: 'орбита', note: 'манёвр: экономичный, слабая тяга' },
+    plasma: { name: 'Плазменный', color: '#b06bff', vmax: 5.6, accel: 4.2, maneuver: 'форсаж/орбита', note: 'манёвр: самый резкий, горячий и дорогой' },
+    grav: { name: 'Гравитационный', color: '#7dffb0', vmax: 2.8, accel: 1.6, maneuver: 'стыковка', note: 'манёвр: тяжёлый, держит удар и плавность' }
 };
 
 // Гравитационная постоянная сцены: подбирается так, чтобы у планет траектории
@@ -5564,15 +5567,15 @@ function shipName(id) {
 }
 
 const SHIPS = {
-    jet_scout: { name: '«Искра»', cls: 'Разведчик', drive: 'jet', price: 18000, steel: 60, parts: { steel: 60, copper: 20, nickel: 10, silver: 2, gold: 1, chips: 8 }, hull: 40, shield: 10, speed: 2.4, cargo: 40, crew: 2, guns: [{ n: 'Автопушка 20 мм', d: 6, t: 'кинетика' }], desc: 'Малый разведчик: дешёвый, быстрый, но без запаса прочности.' },
-    jet_hauler: { name: '«Баржа»', cls: 'Грузовик', drive: 'jet', price: 26000, steel: 120, parts: { steel: 120, copper: 40, nickel: 25, silver: 4, gold: 1, chips: 14, boards: 20, manip: 4 }, hull: 90, shield: 15, speed: 1.2, cargo: 600, crew: 4, guns: [{ n: 'Автопушка 20 мм', d: 4, t: 'кинетика' }], desc: 'Рабочая лошадь торговца: трюм на 600 тонн, брони почти нет.' },
-    ion_courier: { name: '«Стриж»', cls: 'Курьер', drive: 'ion', price: 34000, steel: 80, parts: { steel: 80, copper: 30, nickel: 15, silver: 3, gold: 2, chips: 20, boards: 26, manip: 3 }, hull: 55, shield: 25, speed: 3.0, cargo: 150, crew: 3, guns: [{ n: 'Лазер 40 кВт', d: 8, t: 'энергия' }], desc: 'Дальний курьер: ионный ход экономит топливо на длинных маршрутах.' },
-    ion_corsair: { name: 'Корсар «Вольный»', cls: 'Корсар', drive: 'ion', price: 75000, steel: 120, parts: { steel: 120, copper: 36, nickel: 18, silver: 3, gold: 1, chips: 14, boards: 16, manip: 3 }, hull: 120, shield: 50, speed: 3, cargo: 200, crew: 4, guns: [{ n: 'Ионная пушка 40 мм', d: 12, t: 'энергия' }], desc: 'Прочный курьер-универсал: держит удар лучше «Стрижа», возит вдвое больше, но медленнее.' },
-    ion_prospector: { name: '«Старатель»', cls: 'Добытчик', drive: 'ion', price: 42000, steel: 140, parts: { steel: 140, copper: 60, nickel: 35, silver: 6, gold: 2, chips: 18, boards: 24, manip: 6 }, hull: 110, shield: 20, speed: 1.4, cargo: 500, crew: 5, guns: [{ n: 'Автопушка 20 мм', d: 5, t: 'кинетика' }, { n: 'Бур-дробовик', d: 7, t: 'кинетика' }], desc: 'Мирный добытчик, но с «клыками»: в Поясе без них не выжить.' },
-    plasma_interceptor: { name: '«Клинок»', cls: 'Перехватчик', drive: 'plasma', price: 58000, steel: 110, parts: { steel: 110, copper: 45, nickel: 30, silver: 8, gold: 3, chips: 30, boards: 34, manip: 5 }, hull: 70, shield: 40, speed: 4.2, cargo: 60, crew: 2, guns: [{ n: 'Плазменная пушка', d: 14, t: 'плазма' }, { n: 'Плазменная пушка', d: 14, t: 'плазма' }], desc: 'Перехватчик: догоняет любого, кто уходит с грузом.' },
-    plasma_lancer: { name: '«Копьё»', cls: 'Ланцет', drive: 'plasma', price: 92000, steel: 200, parts: { steel: 200, copper: 80, nickel: 50, silver: 14, gold: 5, chips: 44, boards: 48, manip: 8 }, hull: 130, shield: 60, speed: 3.4, cargo: 120, crew: 4, guns: [{ n: 'Тяжёлая плазма', d: 30, t: 'плазма' }, { n: 'Ракетный залп', d: 12, t: 'ракеты' }], desc: 'Охотник за пиратами: один залп решает бой.' },
-    grav_frigate: { name: '«Щит»', cls: 'Фрегат', drive: 'grav', price: 130000, steel: 320, parts: { steel: 320, copper: 120, nickel: 80, silver: 24, gold: 8, chips: 70, boards: 76, manip: 14 }, hull: 260, shield: 120, speed: 2.2, cargo: 300, crew: 12, guns: [{ n: 'Турель 30 мм', d: 18, t: 'кинетика' }, { n: 'Турель 30 мм', d: 18, t: 'кинетика' }], desc: 'Конвой: гравитационный привод держит удар и не трясёт груз.' },
-    grav_colossus: { name: '«Молот»', cls: 'Линкор', drive: 'grav', price: 320000, steel: 900, parts: { steel: 900, copper: 300, nickel: 200, silver: 60, gold: 20, chips: 160, boards: 180, manip: 30 }, hull: 620, shield: 260, speed: 1.6, cargo: 700, crew: 40, guns: [{ n: 'Тяжёлое орудие', d: 40, t: 'кинетика' }, { n: 'Тяжёлое орудие', d: 40, t: 'кинетика' }, { n: 'Турель 30 мм', d: 18, t: 'кинетика' }], desc: 'Флагман: медленный, дорогой, но сносит пиратскую стаю целиком.' }
+    jet_scout: { name: '«Искра»', cls: 'Разведчик', drive: 'jet', price: 18000, steel: 60, parts: { steel: 60, copper: 20, nickel: 10, silver: 2, gold: 1, chips: 8 }, hull: 40, shield: 10, speed: 2.4, mass: 45, cargo: 40, crew: 2, guns: [{ n: 'Автопушка 20 мм', d: 6, t: 'кинетика' }], desc: 'Малый разведчик: дешёвый, быстрый, но без запаса прочности.' },
+    jet_hauler: { name: '«Баржа»', cls: 'Грузовик', drive: 'jet', price: 26000, steel: 120, parts: { steel: 120, copper: 40, nickel: 25, silver: 4, gold: 1, chips: 14, boards: 20, manip: 4 }, hull: 90, shield: 15, speed: 1.2, mass: 320, cargo: 600, crew: 4, guns: [{ n: 'Автопушка 20 мм', d: 4, t: 'кинетика' }], desc: 'Рабочая лошадь торговца: трюм на 600 тонн, брони почти нет.' },
+    ion_courier: { name: '«Стриж»', cls: 'Курьер', drive: 'ion', price: 34000, steel: 80, parts: { steel: 80, copper: 30, nickel: 15, silver: 3, gold: 2, chips: 20, boards: 26, manip: 3 }, hull: 55, shield: 25, speed: 3.0, mass: 90, cargo: 150, crew: 3, guns: [{ n: 'Лазер 40 кВт', d: 8, t: 'энергия' }], desc: 'Дальний курьер: ионный ход экономит топливо на длинных маршрутах.' },
+    ion_corsair: { name: 'Корсар «Вольный»', cls: 'Корсар', drive: 'ion', price: 75000, steel: 120, parts: { steel: 120, copper: 36, nickel: 18, silver: 3, gold: 1, chips: 14, boards: 16, manip: 3 }, hull: 120, shield: 50, speed: 3, mass: 140, cargo: 200, crew: 4, guns: [{ n: 'Ионная пушка 40 мм', d: 12, t: 'энергия' }], desc: 'Прочный курьер-универсал: держит удар лучше «Стрижа», возит вдвое больше, но медленнее.' },
+    ion_prospector: { name: '«Старатель»', cls: 'Добытчик', drive: 'ion', price: 42000, steel: 140, parts: { steel: 140, copper: 60, nickel: 35, silver: 6, gold: 2, chips: 18, boards: 24, manip: 6 }, hull: 110, shield: 20, speed: 1.4, mass: 180, cargo: 500, crew: 5, guns: [{ n: 'Автопушка 20 мм', d: 5, t: 'кинетика' }, { n: 'Бур-дробовик', d: 7, t: 'кинетика' }], desc: 'Мирный добытчик, но с «клыками»: в Поясе без них не выжить.' },
+    plasma_interceptor: { name: '«Клинок»', cls: 'Перехватчик', drive: 'plasma', price: 58000, steel: 110, parts: { steel: 110, copper: 45, nickel: 30, silver: 8, gold: 3, chips: 30, boards: 34, manip: 5 }, hull: 70, shield: 40, speed: 4.2, mass: 120, cargo: 60, crew: 2, guns: [{ n: 'Плазменная пушка', d: 14, t: 'плазма' }, { n: 'Плазменная пушка', d: 14, t: 'плазма' }], desc: 'Перехватчик: догоняет любого, кто уходит с грузом.' },
+    plasma_lancer: { name: '«Копьё»', cls: 'Ланцет', drive: 'plasma', price: 92000, steel: 200, parts: { steel: 200, copper: 80, nickel: 50, silver: 14, gold: 5, chips: 44, boards: 48, manip: 8 }, hull: 130, shield: 60, speed: 3.4, mass: 150, cargo: 120, crew: 4, guns: [{ n: 'Тяжёлая плазма', d: 30, t: 'плазма' }, { n: 'Ракетный залп', d: 12, t: 'ракеты' }], desc: 'Охотник за пиратами: один залп решает бой.' },
+    grav_frigate: { name: '«Щит»', cls: 'Фрегат', drive: 'grav', price: 130000, steel: 320, parts: { steel: 320, copper: 120, nickel: 80, silver: 24, gold: 8, chips: 70, boards: 76, manip: 14 }, hull: 260, shield: 120, speed: 2.2, mass: 260, cargo: 300, crew: 12, guns: [{ n: 'Турель 30 мм', d: 18, t: 'кинетика' }, { n: 'Турель 30 мм', d: 18, t: 'кинетика' }], desc: 'Конвой: гравитационный привод держит удар и не трясёт груз.' },
+    grav_colossus: { name: '«Молот»', cls: 'Линкор', drive: 'grav', price: 320000, steel: 900, parts: { steel: 900, copper: 300, nickel: 200, silver: 60, gold: 20, chips: 160, boards: 180, manip: 30 }, hull: 620, shield: 260, speed: 1.6, mass: 600, cargo: 700, crew: 40, guns: [{ n: 'Тяжёлое орудие', d: 40, t: 'кинетика' }, { n: 'Тяжёлое орудие', d: 40, t: 'кинетика' }, { n: 'Турель 30 мм', d: 18, t: 'кинетика' }], desc: 'Флагман: медленный, дорогой, но сносит пиратскую стаю целиком.' }
 };
 window.SHIPS = SHIPS;
 
@@ -5711,6 +5714,14 @@ function fleetPhysicsLine(shipId) {
         const prof = window.Motion.flightProfile(r.len * kmPerPx, v);
         const cls = (window.Motion.TABLES.ships[art] || {}).cls || 'light';
         const clsRu = cls === 'truck' ? 'грузовик' : (cls === 'fighter' ? 'истребитель' : 'лёгкий транспорт');
+        if (prof && prof.sail) {
+            const days = (prof.total || 0) / 86400;
+            const eta = days >= 1 ? days.toFixed(1) + ' сут' : (days * 24).toFixed(1) + ' ч';
+            return `<div class="ship-physics" style="font-size:11px;color:#8fb4d8;margin-top:4px">
+                ${clsRu} · <b>тёмный парус</b> · ветер <b>${(prof.wEff || 0).toFixed(1)} км/с</b>
+                · ускорение ${(prof.a0 || 0).toFixed(2)} м/с²
+                · Земля→Марс ${eta}</div>`;
+        }
         return `<div class="ship-physics" style="font-size:11px;color:#8fb4d8;margin-top:4px">
             ${clsRu} · <b>${Math.round(v).toLocaleString('ru-RU')} км/с</b>
             · разгон ${Math.round(prof.tAcc)} с · торможение ${Math.round(prof.tAcc)} с
@@ -5733,7 +5744,7 @@ function shipCardHtml(shipId, actions) {
         <div class="ship-desc">${s.desc}</div>
         <div class="ship-stats">
             <span>Корпус <b>${s.hull}</b></span><span>Щит <b>${s.shield}</b></span>
-            <span>Ход <b>${(eff.vmax).toFixed(1)} у.е.</b></span><span>Разгон <b>${(eff.accel).toFixed(1)} у.е./с²</b></span>
+            <span>Ветер <b>${(window.DarkSailGame ? window.DarkSailGame.WIND_MAG.toFixed(1) : 116.4)} км/с</b></span><span>Парус <b>${(s.mass ? (347 * s.mass) : '—')} м²</b></span>
             <span>Трюм <b>${s.cargo} т</b></span><span>Экипаж <b>${s.crew}</b></span>
         </div>
         ${fleetPhysicsLine(shipId)}
@@ -5791,6 +5802,16 @@ const ROUTES = [
 ];
 
 function routeTime(km, profileKey) {
+    // Тёмный парус: время перелёта по модели (ветер в плоскости эклиптики).
+    if (window.DarkSailGame && window.DarkSail) {
+        const DG = window.DarkSailGame;
+        const ship = DG.ship('jet_scout', {});
+        const sec = DG.timeForDistance(km, ship, DG.WIND_MAG);
+        const d = sec < 3600 ? (sec / 60).toFixed(0) + ' мин'
+            : sec < 86400 ? (sec / 3600).toFixed(1) + ' ч'
+                : (sec / 86400).toFixed(1) + ' сут';
+        return { time: d, vMax: DG.WIND_MAG.toFixed(1), gamma: '1.000' };
+    }
     const r = brachistochrone(km, TRAVEL_PROFILES[profileKey].accel);
     const d = r.seconds < 3600 ? (r.seconds / 60).toFixed(0) + ' мин'
         : r.seconds < 86400 ? (r.seconds / 3600).toFixed(1) + ' ч'
@@ -5803,7 +5824,7 @@ function hangarStatsHtml(s) {
         const pct = Math.max(4, Math.min(100, Math.round(value / max * 100)));
         return `<div class="hstat"><span>${label}</span><i><b style="width:${pct}%"></b></i><em>${value}</em></div>`;
     };
-    return bar('Корпус', s.hull, 650) + bar('Щит', s.shield, 280) + bar('Ход', s.speed, 5) + bar('Трюм', s.cargo, 700);
+    return bar('Корпус', s.hull, 650) + bar('Щит', s.shield, 280) + bar('Масса, т', s.mass || 0, 600) + bar('Трюм', s.cargo, 700);
 }
 
 // «Док»: корабль на подиуме, как будто его готовят к полёту.

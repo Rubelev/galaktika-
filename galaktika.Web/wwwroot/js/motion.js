@@ -69,7 +69,9 @@
             ion_corsair:        { mass: 140, engines: 2, thrust: 1300, cls: 'light',  share: 0.40 },
             ion_prospector:     { mass: 180, engines: 2, thrust: 1000, cls: 'truck',  share: 0.30 },
             grav_frigate:       { mass: 260, engines: 3, thrust: 1100, cls: 'truck',  share: 0.30 },
-            plasma_interceptor: { mass: 120, engines: 3, thrust: 900,  cls: 'fighter', share: 1.00 }
+            plasma_interceptor: { mass: 120, engines: 3, thrust: 900,  cls: 'fighter', share: 1.00 },
+            plasma_lancer:      { mass: 150, engines: 3, thrust: 400,  cls: 'fighter', share: 0.80 },
+            grav_colossus:      { mass: 600, engines: 4, thrust: 700,  cls: 'heavy',   share: 0.25 }
         },
 
         // Маршруты флота: кто куда и на чём
@@ -160,11 +162,11 @@
             // период = фазы + профиль полёта (разгон + крейсер + торможение)
             const kmPerPx0 = M0.kmPerAu / M0.pxPerAuAtEarth;
             const v0 = shipSpeed(r.art || 'jet_scout');
-            let prof0 = flightProfile(len * kmPerPx0, v0);
+            let prof0 = flightProfile(len * kmPerPx0, v0, r.art || 'jet_scout', (B ? B.x - A.x : 1), (B ? B.y - A.y : 0));
             // минимальное реальное время плеча — 10 минут (при 1 с = 1 мин: 36 000 с)
             const minReal0 = 600 * Math.max(1, currentScale) - (P.load + P.takeoff + P.unload);
             if (prof0.total < minReal0) {
-                prof0 = flightProfile(len * kmPerPx0, (len * kmPerPx0) / Math.max(60, minReal0));
+                prof0 = flightProfile(len * kmPerPx0, (len * kmPerPx0) / Math.max(60, minReal0), r.art || 'jet_scout', (B ? B.x - A.x : 1), (B ? B.y - A.y : 0));
             }
             r.prof = prof0;
             r.span = (P.load + P.takeoff + prof0.total + P.unload) * 1000;
@@ -172,7 +174,30 @@
     })();
 
     // ---------- СКОРОСТЬ ----------
+    // СКОРОСТЬ В СХЕМЕ «ТЁМНОГО ПАРУСА»: потолок — проекция ветра на плоскость
+    // эклиптики (116,4 км/с). Классы различаются не потолком, а когерентностью
+    // паруса C (разгон); параметры — в shipSail(). Старый расчёт оставлен
+    // запасным путём на случай, если dark-sail-game.js не загрузился.
     function shipSpeed(id, opts) {
+        if (typeof window !== 'undefined' && window.DarkSailGame) {
+            return Math.round(window.DarkSailGame.WIND_MAG * 10) / 10;
+        }
+        return shipSpeedOld(id, opts);
+    }
+
+    // Параметры паруса борта: масса (т) и доля когерентности из TABLES.ships.
+    function shipSail(id, opts) {
+        const s = TABLES.ships[id] || {};
+        const o = {};
+        if (s.mass) { o.mass = s.mass; o.share = (typeof s.share === 'number') ? s.share : 0.4; }
+        if (opts) {
+            if (opts.engineLevel) o.engineLevel = opts.engineLevel;
+            if (opts.techLevel) o.techLevel = opts.techLevel;
+        }
+        return o;
+    }
+
+    function shipSpeedOld(id, opts) {
         const s = TABLES.ships[id];
         const M = TABLES.motion;
         if (!s) return M.baseSpeedKmS;
@@ -189,15 +214,34 @@
         return Math.round(Math.min(v, cap) * 10) / 10;
     }
 
+
     // ---------- ПРОФИЛЬ ПОЛЁТА ----------
     // Скорость набирается и гасится линейно: путь = разгон + крейсер + торможение.
     // Возвращает времена фаз и функцию «доля пути по времени».
-    function flightProfile(distKm, vKmS) {
+    // Профиль полёта по «Тёмному парусу»:
+    //   w_eff = |W·d| (по ветру или лавировкой), v_term = w_eff,
+    //   a0 — из dark-sail-game.js. Без направления считаем полный ветер.
+    function flightProfile(distKm, vKmS, art, dirX, dirY, opts) {
+        if (typeof window !== 'undefined' && window.DarkSailGame) {
+            const DG = window.DarkSailGame;
+            const artId = art || 'jet_scout';
+            const sh = DG.ship(artId, shipSail(artId, opts));
+            let wEff = DG.WIND_MAG;
+            if (typeof dirX === 'number' && typeof dirY === 'number') {
+                wEff = Math.abs(DG.windAlong(dirX, dirY));
+            }
+            if (!(wEff > DG.WIND_MAG * 0.02)) {
+                return { total: 1e12, tAcc: 5e11, tCruise: 0, sAcc: distKm / 2, sCruise: distKm / 2,
+                         v: 0, wEff: 0, dist: distKm, sail: true, ship: sh, impossible: true };
+            }
+            const total = DG.timeForDistance(distKm, sh, wEff);
+            return { total: total, tAcc: total / 2, tCruise: 0, sAcc: distKm / 2, sCruise: distKm / 2,
+                     v: wEff, wEff: wEff, dist: distKm, sail: true, ship: sh, a0: DG.a0(sh, wEff) };
+        }
         const M0 = TABLES.motion;
         const a = Math.max(1, M0.accelKmS2);
         let tAcc = vKmS / a;
         tAcc = Math.max(M0.minAccelSec, Math.min(M0.maxAccelSec, tAcc));
-        // путь за разгон/торможение (по половине ускорения с каждой стороны)
         const sAcc = 0.5 * vKmS * tAcc;
         const sCruise = Math.max(0, distKm - 2 * sAcc);
         const tCruise = sCruise / Math.max(1, vKmS);
@@ -207,6 +251,10 @@
 
     // доля пройденного пути по прошедшему времени внутри полёта
     function distanceShare(prof, elapsed) {
+        if (prof && prof.sail && typeof window !== 'undefined' && window.DarkSailGame) {
+            if (prof.impossible || !(prof.wEff > 0)) return 0;
+            return window.DarkSailGame.shareAt(prof.dist, prof.ship, prof.wEff, elapsed);
+        }
         const t = Math.max(0, Math.min(prof.total, elapsed));
         let s;
         if (t < prof.tAcc) {
@@ -275,11 +323,11 @@
             const km = lenPx * kmPerPx;
             const v = shipSpeed('jet_scout');
             // те же 10 минут реального времени, что и у торговцев
-            const natural = flightProfile(km, v).total;
+            const natural = flightProfile(km, v, 'jet_scout', (B ? B.x - A.x : 1), (B ? B.y - A.y : 0)).total;
             const minReal = 600 * (TABLES.time.scale || 60) - (P.load + P.takeoff + P.unload);
             const prof = (natural < minReal)
-                ? flightProfile(km, km / Math.max(60, minReal))
-                : flightProfile(km, v);
+                ? flightProfile(km, km / Math.max(60, minReal), 'jet_scout', (B ? B.x - A.x : 1), (B ? B.y - A.y : 0))
+                : flightProfile(km, v, 'jet_scout', (B ? B.x - A.x : 1), (B ? B.y - A.y : 0));
             legs.push({
                 kind: 'fly', from: from, to: to, cargo: job.cargo,
                 seconds: Math.max(20, prof.total),
@@ -335,8 +383,19 @@
         return PHYS.light;
     }
 
-    // секунды перелёта: разгон → крейсер → торможение
-    function kinSec(km, art) {
+    // секунды перелёта по «Тёмному парусу». Направление маршрута задаёт
+    // проекцию ветра; без направления — полный ветер (лучший случай).
+    function kinSec(km, art, dirX, dirY) {
+        if (typeof window !== 'undefined' && window.DarkSailGame) {
+            const DG = window.DarkSailGame;
+            const artId = art || 'jet_scout';
+            const sh = DG.ship(artId, shipSail(artId));
+            const wEff = (typeof dirX === 'number' && typeof dirY === 'number')
+                ? Math.abs(DG.windAlong(dirX, dirY))
+                : DG.WIND_MAG;
+            if (!(wEff > DG.WIND_MAG * 0.02)) return 1e12;
+            return DG.timeForDistance(km, sh, wEff);
+        }
         const spec = physClass(art);
         const vmax = C_KM_S * spec.vc;
         const tAcc = vmax / spec.a;
@@ -381,7 +440,7 @@
         const lenPace = r.len || len;
         const kmPerPx = TABLES.motion.kmPerAu / TABLES.motion.pxPerAuAtEarth;
         const vKmS = shipSpeed(r.art || 'jet_scout');
-        const prof = flightProfile(lenPace * kmPerPx, vKmS);
+        const prof = flightProfile(lenPace * kmPerPx, vKmS, r.art || 'jet_scout', dx, dy);
         const total = span / 1000;                     // ровно период маршрута
         const back = (cycle % 2) === 1;
         let el = (shifted - cycleStart) / 1000;            // игровые секунды в рейсе
@@ -471,7 +530,7 @@
             const A = bodyAt(fromId, t) || A0;
             const B = bodyAt(toId, t) || B0;
             const km = lenPx * kmPerPx;
-            const fly = kinSec(km, art);
+            const fly = kinSec(km, art, (B.x - A.x), (B.y - A.y));
             geometry.push({ fromId: fromId, toId: toId, A: A, B: B, lenPx: lenPx, km: km, fly: fly });
             // плюс орбитальный виток и посадка: борт не пролетает сквозь планету
             durations.push(P.load + fly + ORBIT_GAME_S + LAND_GAME_S + P.unload);
@@ -579,7 +638,7 @@
         const dirX = dx / lenPx, dirY = dy / lenPx;
 
         // ФИЗИКА: длительность перелёта из кинематики класса
-        const durTravel = kinSec(km, art);
+        const durTravel = kinSec(km, art, dirX, dirY);
 
         // длительности участков (игровые секунды, масштабируются)
         const orbitDur = Math.max(90, 120 * Math.max(1, currentScale));
@@ -671,7 +730,7 @@
         // dur менялся и борт «перебрасывало» на сотни px. Фиксируем шаг 10 px.
         const lenArc = Math.max(10, Math.round(lenArc0 / 10) * 10);
         const km = lenArc * (TABLES.motion.kmPerAu / TABLES.motion.pxPerAuAtEarth);
-        const dur = kinSec(km, art);
+        const dur = kinSec(km, art, (bx - ax), (by - ay));
         // ТРЕУГОЛЬНАЯ ВОЛНА вместо frac(t/dur): при крошечном изменении dur
         // (планеты двигаются) frac давал скачок на сотни px. Здесь фаза непрерывна.
         const sPhase = (t / dur) + (phase || 0) * 2;
