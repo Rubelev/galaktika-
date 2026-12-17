@@ -117,6 +117,22 @@
                 }
             });
 
+            // Цермело: оптимальный курс и время
+            if (window.Zermelo) {
+                ctx.fillStyle = '#c6a8ff'; ctx.font = '11px ui-monospace,monospace';
+                ctx.fillText('Цермело: оптимальный курс (галсы)', 14, 48);
+                routes.forEach(function (r, i) {
+                    const A = M.bodyAt(r.from, tMs), B = M.bodyAt(r.to, tMs); if (!A || !B) return;
+                    const dx = B.x - A.x, dy = B.y - A.y;
+                    const km = Math.hypot(dx, dy) * (M.TABLES.motion.kmPerAu / M.TABLES.motion.pxPerAuAtEarth);
+                    const sh = DG.ship(r.art || 'jet_scout', {});
+                    const z = window.Zermelo.opt(km, dx, dy, sh, tMs / 1000);
+                    const zd = z.zermeloDays > 1e8 ? '∞' : z.zermeloDays.toFixed(1) + ' сут';
+                    const dd = z.directDays > 1e8 ? '∞' : z.directDays.toFixed(1) + ' сут';
+                    ctx.fillText(r.id + ': Цермело ' + zd + ' · сейчас ' + dd + ' · галсы ' + z.heading1.toFixed(0) + '°/' + z.heading2.toFixed(0) + '°', 14, 62 + i * 14);
+                });
+            }
+
             // стрелка ветра + подпись
             const wx = W - 150, wy = 60;
             const len = 80;
