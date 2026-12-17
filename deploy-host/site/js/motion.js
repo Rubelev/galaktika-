@@ -149,12 +149,14 @@
         return { x: Math.cos(nu) * rPx, y: Math.sin(nu) * rPx, size: b.size, au: r };
     }
 
-    // Период маршрута считается ОДИН РАЗ на фиксированной эпохе:
-    // если пересчитывать его от текущего времени, на стыке циклов фаза скачет.
+    // Период маршрута считается ОДИН РАЗ на момент загрузки страницы:
+    // направление «планета→планета» меняется за годы, поэтому эпоха J2000
+    // давала поперечный ветер и span в сотни суток (Марс→Юпитер 672 сут).
+    // В пределах сессии span фиксирован → фаза не скачет на стыке циклов.
     (function initRouteSpans() {
         const P = TABLES.phases;
         const M0 = TABLES.motion;
-        const t0 = TABLES.time.epochMs;
+        const t0 = (typeof Date !== 'undefined' && Date.now) ? Date.now() : TABLES.time.epochMs;
         TABLES.routes.forEach(r => {
             const A = bodyAt(r.from, t0), B = bodyAt(r.to, t0);
             const len = (A && B) ? Math.hypot(B.x - A.x, B.y - A.y) : 200;

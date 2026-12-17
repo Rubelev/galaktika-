@@ -131,6 +131,11 @@
     // Возвращает профиль: {ok, total, tAcc, tBrake, vPeak, vB, a, vw, S, sAcc, sBrake, brake, wEff}
     function profile(distKm, shipObj, wEff, opts) {
         const o = opts || {};
+        // Годовая модуляция: seasonTime — секунды эпохи (Date.now()/1000).
+        // Применяется ОДИН раз здесь; windAlong(dx,dy,tSec) — отдельная точка входа.
+        if (o.seasonTime !== undefined && o.seasonTime !== null) {
+            wEff = wEff * seasonFactor(o.seasonTime);
+        }
         if (!(wEff > 0)) return { ok: false, total: Infinity, wEff: 0, reason: 'no-wind' };
         const a = a0(shipObj, wEff);
         if (!(a > 0)) return { ok: false, total: Infinity, wEff: wEff, reason: 'a0=0' };
@@ -205,7 +210,7 @@
     function leg(distKm, art, dirX, dirY, opts) {
         const o = opts || {};
         const s = ship(art, o);
-        const signed = windAlong(dirX, dirY, o.seasonTime);
+        const signed = windAlong(dirX, dirY);   // сезон применит profile(o.seasonTime)
         const wEff = Math.abs(signed);
         const keel = (o.keel === false) ? false : true;
         const ok = (wEff > WIND_MAG * 0.02) && (keel || signed > 0);

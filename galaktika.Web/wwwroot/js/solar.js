@@ -5717,9 +5717,19 @@ function fleetPhysicsLine(shipId) {
         if (prof && prof.sail) {
             const days = (prof.total || 0) / 86400;
             const eta = days >= 1 ? days.toFixed(1) + ' сут' : (days * 24).toFixed(1) + ' ч';
+            let heatTxt = '';
+            try {
+                const DG = window.DarkSailGame;
+                if (DG && DG.heatAt) {
+                    const sh = DG.ship(art, { engineLevel: (currentUser && currentUser.engineLevel) || 0, techLevel: (currentUser && currentUser.techLevel) || 0 });
+                    const heat = DG.heatAt(sh, prof.wEff || DG.WIND_MAG, 0);
+                    heatTxt = ' · тепло при v=0 ' + (heat >= 1e9 ? (heat / 1e9).toFixed(1) + ' ГВт' : (heat / 1e6).toFixed(1) + ' МВт');
+                }
+            } catch (e) {}
+            const brakeTxt = (prof.tBrake > 0) ? ' · торможение ' + (prof.tBrake / 3600).toFixed(1) + ' ч' : '';
             return `<div class="ship-physics" style="font-size:11px;color:#8fb4d8;margin-top:4px">
                 ${clsRu} · <b>тёмный парус</b> · ветер <b>${(prof.wEff || 0).toFixed(1)} км/с</b>
-                · ускорение ${(prof.a0 || 0).toFixed(2)} м/с²
+                · ускорение ${(prof.a0 || 0).toFixed(2)} м/с²${brakeTxt}${heatTxt}
                 · Земля→Марс ${eta}</div>`;
         }
         return `<div class="ship-physics" style="font-size:11px;color:#8fb4d8;margin-top:4px">
