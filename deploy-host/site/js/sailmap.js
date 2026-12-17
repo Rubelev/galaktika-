@@ -133,6 +133,21 @@
                 });
             }
 
+            // Ветряные окна: лучший старт за год по временному графу
+            if (window.WindGraph) {
+                const minute = Math.floor(tMs / 60000);
+                if (!window.__wgCache || window.__wgCache.minute !== minute) {
+                    try { window.__wgCache = { minute: minute, w: window.WindGraph.windows(tMs / 1000, 365, 15, 'jet_scout') }; }
+                    catch (e) { window.__wgCache = { minute: minute, w: [] }; }
+                }
+                const ws = window.__wgCache.w || [];
+                ctx.fillStyle = '#9fd6ff'; ctx.font = '11px ui-monospace,monospace';
+                ctx.fillText('Ветряные окна — лучший старт за год:', 14, 134);
+                ws.slice(0, 8).forEach(function (w, i) {
+                    ctx.fillText(w.from + '→' + w.to + ': через ' + w.waitDays.toFixed(0) + ' дн → ' + w.tripDays.toFixed(1) + ' сут (сейчас ' + (w.nowDays ? w.nowDays.toFixed(1) : '∞') + ' сут)', 14, 148 + i * 14);
+                });
+            }
+
             // стрелка ветра + подпись
             const wx = W - 150, wy = 60;
             const len = 80;
