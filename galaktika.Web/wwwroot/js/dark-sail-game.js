@@ -58,6 +58,30 @@
 
     function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
+    // ГРАВИТАЦИОННАЯ УСТАНОВКА «КИЛЬ» — вторая опора для лавировки.
+    // Без неё допустим только ход по ветру (W·d > 0). С ней идём |W·d|,
+    // но только если проекция ветра больше порога мёртвой зоны.
+    // Модернизация 1..5 снижает порог (шире сектор лавировки), ценой массы.
+    const GRAV = {
+        name: 'Гравитационная установка «Киль»',
+        levels: [
+            { level: 1, massFrac: 0.06, threshold: 0.020 },
+            { level: 2, massFrac: 0.08, threshold: 0.015 },
+            { level: 3, massFrac: 0.10, threshold: 0.010 },
+            { level: 4, massFrac: 0.13, threshold: 0.006 },
+            { level: 5, massFrac: 0.16, threshold: 0.003 }
+        ]
+    };
+    function grav(art, level) {
+        const h = HULLS[art];
+        if (!h) return null;
+        const L = GRAV.levels[clamp((level || 1) - 1, 0, GRAV.levels.length - 1)];
+        const massT = Math.round(h.mass * L.massFrac * 10) / 10;
+        return { level: L.level, name: GRAV.name, massFrac: L.massFrac, massT: massT,
+                 threshold: L.threshold, thresholdKmS: L.threshold * WIND_MAG,
+                 note: 'вторая опора: лавировка |W·d|' };
+    }
+
     // Манёвровое ускорение борта (м/с²) по HULLS или CLS.
     function hullAMan(art, opts) {
         const o = opts || {};
@@ -213,7 +237,8 @@
         const signed = windAlong(dirX, dirY);   // сезон применит profile(o.seasonTime)
         const wEff = Math.abs(signed);
         const keel = (o.keel === false) ? false : true;
-        const ok = (wEff > WIND_MAG * 0.02) && (keel || signed > 0);
+        const thr = (o.keelLevel ? GRAV.levels[clamp((o.keelLevel || 1) - 1, 0, 4)].threshold : 0.02);
+        const ok = (wEff > WIND_MAG * thr) && (keel || signed > 0);
         const p = ok ? profile(distKm, s, wEff, o) : { ok: false, total: Infinity, wEff: wEff };
         return {
             ok: ok, sec: p.total, wEff: wEff, vTerm: wEff, tack: signed < 0, keel: keel,
@@ -253,7 +278,7 @@
     }
 
     return {
-        HULLS: HULLS, maneuver: maneuver, hullAMan: hullAMan,
+        HULLS: HULLS, maneuver: maneuver, hullAMan: hullAMan, GRAV: GRAV, grav: grav,
         RHO: RHO, CD: CD, BASE_C: BASE_C, AREA_PER_TON: AREA_PER_TON,
         WIND: WIND, WIND_MAG: WIND_MAG, V_EARTH: V_EARTH,
         CLS: CLS,

@@ -53,7 +53,7 @@ export function open(shipId) {
     document.getElementById('bp-title').textContent = 'Чертёж: ' + def.label;
     document.getElementById('bp-parts').innerHTML = (shipId === 'medrobot')
         ? MEDROBOT.parts.map(p => `<div class="bp-part"><span>${p[0]}</span><b>${p[1]}</b></div>`).join('')
-        : partList(def);
+        : partList(def, shipId);
     start(document.getElementById('bp-canvas'), def);
 }
 
@@ -63,7 +63,7 @@ export function close() {
     stop();
 }
 
-function partList(def) {
+function partList(def, shipId) {
     const parts = [
         ['Корпус', def.hull + ' секций'],
         ['Нос', def.nose ? 'есть' : 'нет'],
@@ -71,6 +71,28 @@ function partList(def) {
         ['Орудия', def.guns + ' шт'],
         ['Двигатели', def.engines + ' шт']
     ];
+    try {
+        const G = window.DarkSailGame;
+        if (shipId && G && G.HULLS && G.HULLS[shipId]) {
+            const sh = G.ship(shipId, {});
+            const gv = G.grav ? G.grav(shipId, 1) : null;
+            parts.push(['Тёмный парус', sh.aGeom.toLocaleString('ru-RU') + ' м² · C = ' +
+                sh.coh.toExponential(1) + ' · A_eff = ' + sh.aEff.toExponential(2) + ' м²']);
+            if (gv) {
+                parts.push(['Гравитационная установка «Киль»', 'масса ' + gv.massT.toFixed(1) +
+                    ' т · порог лавировки ' + (gv.threshold * 100).toFixed(1) + ' % ветра (' +
+                    gv.thresholdKmS.toFixed(1) + ' км/с)']);
+            }
+            parts.push(['Манёвровый двигатель', G.HULLS[shipId].drive.toUpperCase() + ' · ' +
+                (G.HULLS[shipId].engines * G.HULLS[shipId].thrust) + ' кН · a = ' +
+                sh.aMan.toFixed(2) + ' м/с²']);
+            parts.push(['Цена перелёта', 'разгон парусом + торможение двигателем ' +
+                sh.aMan.toFixed(2) + ' м/с²; тепло при v=0 ' +
+                (G.heatAt(sh, G.WIND_MAG, 0) / 1e9).toFixed(1) + ' ГВт']);
+            parts.push(['Модернизация', 'C: тех. 0..10 (+5 %/ур.) · тяга: 0..5 (+8 %/ур.) · ' +
+                'ГУ: 1..5 (порог лавировки 2.0 → 0.3 %)']);
+        }
+    } catch (e) { /* без ядра — только каркас */ }
     return parts.map(p => `<div class="bp-part"><span>${p[0]}</span><b>${p[1]}</b></div>`).join('');
 }
 
