@@ -5257,6 +5257,17 @@ window.showLoreTab = (factionId) => {
     document.querySelectorAll('.codex-tab').forEach(t => t.classList.remove('active'));
     const activeTab = document.querySelector(`.codex-tab[data-tab="${factionId}"]`); if (activeTab) activeTab.classList.add('active');
     const body = document.getElementById('codex-body');
+    if (factionId === 'fallen') {
+        const f = window.FALLEN_FAITH;
+        if (!f) return;
+        body.innerHTML = `<div class="codex-header" style="border-color:#9b7cff"><div class="codex-title" style="color:#9b7cff">${f.name}</div><div class="codex-subtitle">${f.subtitle}</div><div class="codex-tagline">${f.tagline}</div></div>` +
+            `<div class="codex-section"><h3>📜 Вера</h3><p>${f.history}</p></div>` +
+            `<div class="codex-section"><h3>📖 Символ веры</h3><ul>${f.tenets.map(t => `<li>${t}</li>`).join('')}</ul></div>` +
+            `<div class="codex-section"><h3>⚖️ Спор о тёмной энергии</h3>${f.dispute.map(d => `<p><b>${d.title}.</b> ${d.text}</p>`).join('')}</div>` +
+            `<div class="codex-section"><h3>🪶 Знаки</h3><p>${f.symbols}</p></div>` +
+            `<div class="codex-quote" style="border-color:#9b7cff">${f.quote}</div>`;
+        return;
+    }
     if (factionId === 'resources') { if (!currentUser) { body.innerHTML = '<p style="color:#ff6b6b;">Войдите в игру, чтобы увидеть свои ресурсы.</p>'; return; } body.innerHTML = `<div class="codex-header" style="border-color: #8ab4f8;"><div class="codex-title" style="color: #8ab4f8;">📦 Ресурсы колонии</div><div class="codex-subtitle">${FACTION_NAMES[currentUser.faction]}</div></div><div id="codex-res-list" class="resources-list codex-res"></div>`; renderResourcesPanel('codex-res-list'); return; }
     if (factionId === 'portal') { const p = window.PORTAL_LORE; body.innerHTML = `<div class="codex-header" style="border-color: #00e5ff;"><div class="codex-title" style="color: #00e5ff;">${p.name}</div><div class="codex-subtitle">${p.subtitle}</div><div class="codex-tagline">${p.location}</div></div><div class="codex-section"><h3>📜 История открытия</h3><p>${p.history}</p></div><div class="codex-section"><h3>⚙️ Технология</h3><p>${p.technology}</p></div><div class="codex-section codex-trade" style="border-color: rgba(0, 229, 255, 0.3); background: rgba(0, 229, 255, 0.05);"><div><b>📍 Расположение:</b> ${p.location}</div><div><b>🗓️ Год открытия:</b> ${p.discovered}</div></div><div class="codex-section"><h3>⚠️ Опасность</h3><p>${p.danger}</p></div><div class="codex-section"><h3>🌌 Текущее состояние</h3><p>${p.current}</p></div><div class="codex-quote" style="border-color: #00e5ff;">${p.quote}</div>`; return; }
     if (factionId === 'captain') { const c = window.CAPTAIN_LORE; body.innerHTML = `<div class="codex-header" style="border-color: #f1c40f;"><div class="codex-title" style="color: #f1c40f;">🎖️ ${c.rank}</div><div class="codex-subtitle">${c.subtitle}</div></div><div class="codex-section"><h3>📜 История</h3><p>${c.history}</p></div><div class="codex-section"><h3>🎯 Миссия</h3><p>${c.mission}</p></div><div class="codex-section"><h3>💼 Навыки</h3><div style="display:flex; gap:8px; flex-wrap:wrap;">${c.skills.map(s => `<span style="background: rgba(241, 196, 15, 0.2); color:#f1c40f; padding:6px 12px; border-radius:20px; font-size:13px;">${s}</span>`).join('')}</div></div>`; return; }
