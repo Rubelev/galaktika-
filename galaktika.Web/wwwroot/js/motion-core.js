@@ -113,7 +113,21 @@
     defineCommand('MOVE_TO', {
         duration: (o, ctx) => legDurationMs(ctx.from, ctx.to, ctx.cls, ctx.limits),
         pose: (o, k, ctx) => {
-            const e = k * k * (3 - 2 * k);           // разгон и торможение
+            let e = k * k * (3 - 2 * k);             // запасной путь
+            const G = (typeof window !== 'undefined' && window.DarkSailGame) ||
+                      (typeof globalThis !== 'undefined' && globalThis.DarkSailGame);
+            if (G) {
+                try {
+                    const dx = ctx.to.x - ctx.from.x, dy = ctx.to.y - ctx.from.y;
+                    const lenPx = Math.hypot(dx, dy) || 1;
+                    const km = lenPx * KM_PER_PX;
+                    const wEff = Math.abs(G.windAlong(dx, dy));
+                    if (wEff > G.WIND_MAG * 0.02) {
+                        const durSec = legDurationSec(km, ctx.cls, dx, dy);
+                        e = G.shareAt(km, G.ship(ctx.cls || 'light', {}), wEff, k * durSec);
+                    }
+                } catch (err) { e = k * k * (3 - 2 * k); }
+            }
             return {
                 x: ctx.from.x + (ctx.to.x - ctx.from.x) * e,
                 y: ctx.from.y + (ctx.to.y - ctx.from.y) * e,

@@ -74,10 +74,10 @@ const MOTION_SAIL_AREA_PER_TON = 347.0;
 const MOTION_SAIL_WIND_X = -113.6;
 const MOTION_SAIL_WIND_Y = 25.5;
 const MOTION_SAIL_CLS = array(
-    'fighter' => array('mass' => 120, 'share' => 1.00),
-    'light'   => array('mass' => 45,  'share' => 0.40),
-    'hauler'  => array('mass' => 320, 'share' => 0.30),
-    'heavy'   => array('mass' => 260, 'share' => 0.30),
+    'fighter' => array('mass' => 120, 'share' => 1.00, 'aMan' => 22.50),
+    'light'   => array('mass' => 45,  'share' => 0.40, 'aMan' => 10.00),
+    'hauler'  => array('mass' => 320, 'share' => 0.30, 'aMan' => 5.00),
+    'heavy'   => array('mass' => 260, 'share' => 0.30, 'aMan' => 12.6923),
 );
 
 function motion_sail_wind_mag() {
@@ -94,6 +94,13 @@ function motion_sail_a0($mass, $share, $wEff) {
     $full = motion_sail_wind_mag() * 1000.0;
     return MOTION_SAIL_CD * MOTION_SAIL_RHO * $full * ($wEff * 1000.0) * $coh * $aGeom / ($mass * 1000.0);
 }
+function motion_sail_sacc($v, $a, $vw) {
+    if (!($v < $vw)) return INF;
+    $x = $v / ($vw - $v);
+    return ($vw * $vw / $a) * ($x - log(1.0 + $x));
+}
+// Время перелёта: разгон парусом до v_b + торможение манёвровым двигателем
+// (aMan, м/с²). 1:1 с dark-sail-game.js:profile().
 function motion_sail_time($km, $cls, $dx, $dy) {
     $c = isset(MOTION_SAIL_CLS[$cls]) ? MOTION_SAIL_CLS[$cls] : MOTION_SAIL_CLS['light'];
     $full = motion_sail_wind_mag();
@@ -102,6 +109,19 @@ function motion_sail_time($km, $cls, $dx, $dy) {
     $a = motion_sail_a0($c['mass'], $c['share'], $wEff);
     $vw = $wEff * 1000.0;
     $S = max(1.0, $km * 1000.0);
+    $b = isset($c['aMan']) ? (float)$c['aMan'] : 0.0;
+    if ($b > 0) {
+        $lo = 0.0; $hi = $vw * (1.0 - 1e-12);
+        for ($i = 0; $i < 200; $i++) {
+            $mid = ($lo + $hi) / 2.0;
+            $s = motion_sail_sacc($mid, $a, $vw) + $mid * $mid / (2.0 * $b);
+            if ($s < $S) $lo = $mid; else $hi = $mid;
+        }
+        $vB = ($lo + $hi) / 2.0;
+        $x = $vB / ($vw - $vB);
+        $tAcc = ($vw / $a) * $x;
+        return $tAcc + $vB / $b;
+    }
     $lo = 0.0; $hi = max(1e3, $S / $vw * 1.0001 + 1e12);
     for ($i = 0; $i < 200; $i++) {
         $mid = ($lo + $hi) / 2.0;

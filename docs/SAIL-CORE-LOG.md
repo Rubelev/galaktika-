@@ -1,0 +1,46 @@
+# Ядро движения «Тёмный парус» + лог (17.12.2026, вечер)
+
+## Ядро — всё в `js/dark-sail-game.js`
+
+| Что | Как |
+|---|---|
+| Ветер | `WIND=(−113.6;+25.5)`, `WIND_MAG=116.43` км/с; `seasonFactor(t)` ±51 % (2D), `windAt(t)` |
+| Корпуса | `HULLS` 9 шт.: масса, доля C, парус 347·M м², двигатель, тяга |
+| Манёвр | `aMan = тяга/масса`, кН/т = м/с²; `maneuver(art)` |
+| Разгон | `a0 = C_D ρ |W| · |w_eff| · C·A_geom / M`, `v(t)`, `s(t)` |
+| Торможение | `b = aMan`, `S = s_acc(v_b) + v_b²/(2b)` → `v_b` бисекцией 200 шагов; `t = t_acc + v_b/b` |
+| Профиль | `profile()` → `{total,tAcc,tBrake,vPeak,a,vw,S,sAcc,sBrake,brake}` (кэш Map) |
+| Траектория | `shareAt(t)` = s(t)/S: разгон парусом, затем торможение b (не smoothstep) |
+| Лавировка | `leg(...,{keel})`: keel=true → |w| (вторая опора); keel=false → только по ветру |
+| Тепло | `heatAt(ship, wEff, v)` = P_inc − P_use |
+
+### Числа с торможением (полный ветер 116.43, класс light 45 т, b=10 м/с²)
+
+| Дистанция | Время | Разгон | Торможение | vPeak |
+|---|---:|---:|---:|---:|
+| 0.5 а.е. | 10.39 сут | 246.6 ч | 2.9 ч | 103.0 км/с |
+| 10 а.е. (w=113.6) | 158.89 сут | 3810.2 ч | 3.1 ч | 112.7 км/с |
+| 1 а.е. heavy | 19.33 сут | 461.5 ч | 2.3 ч | 106.5 км/с |
+
+Без торможения `fighter, 0.5 а.е., w=113.6` = **792508 с** — совпадает с матрицей «Ветры Галактики».
+С торможением время растёт: 0.5 а.е. light 9.17 → 10.39 сут (w=116.43), то есть матрицу v1 надо пересчитать с `brake:true`.
+
+## Траектории (визуал)
+
+`smoothstep k²(3−2k)` заменён на физическую долю `shareAt(t)`:
+`motion.js` shipPose / travelPose / curvePose, `motion-core.js` MOVE_TO, плюс торможение в `flightProfile`/`kinSec`/`legDurationSec`.
+Исправлен старый баг `travelPose`: `vKmS: v` (v не определена) → `shipSpeed(art)`.
+
+## Лог — `js/sail-log.js` (?sailtest=1)
+
+- `SailLog.selftest()` — 17 проверок: константы, сезон, торможение, RK4-сверка (4000 шагов), контрольная точка матрицы, лавировка/киль.
+- `SailLog.record()` → localStorage `galaktika_sail_log_v1` (до 2000 записей).
+- `SailLog.push()` → POST `api.php?action=sail_log` → `galaktika-data/sail-log.json` (до 5000 записей). GET — count + last 20.
+- `?sailtest=1` — показывает оверлей с итогом; `SailLog.show()`.
+
+**Проверено (Edge headless, 17.12):** selftest **17/17**, push `{ok:true,count:34}`, 0 ошибок консоли.
+
+## Визуальная карта — `?sailmap=1` (`js/sailmap.js`)
+
+Отдельный canvas поверх страницы (без входа): орбиты всех тел (a,e), маршруты `Motion.TABLES.routes`, 4 борта по `routePose`, стрелка ветра 116.43 км/с / θ=167.35°, подпись фазы и цикла.
+Скриншот: `sailmap-1.png`.

@@ -234,9 +234,15 @@
                 return { total: 1e12, tAcc: 5e11, tCruise: 0, sAcc: distKm / 2, sCruise: distKm / 2,
                          v: 0, wEff: 0, dist: distKm, sail: true, ship: sh, impossible: true };
             }
-            const total = DG.timeForDistance(distKm, sh, wEff);
-            return { total: total, tAcc: total / 2, tCruise: 0, sAcc: distKm / 2, sCruise: distKm / 2,
-                     v: wEff, wEff: wEff, dist: distKm, sail: true, ship: sh, a0: DG.a0(sh, wEff) };
+            const pr = DG.profile(distKm, sh, wEff);
+            if (!pr.ok) {
+                return { total: 1e12, tAcc: 5e11, tCruise: 0, sAcc: distKm / 2, sCruise: distKm / 2,
+                         v: 0, wEff: 0, dist: distKm, sail: true, ship: sh, impossible: true };
+            }
+            return { total: pr.total, tAcc: pr.tAcc, tBrake: pr.tBrake, tCruise: 0,
+                     sAcc: pr.sAcc / 1000, sCruise: pr.sBrake / 1000,
+                     v: wEff, wEff: wEff, dist: distKm, sail: true, ship: sh,
+                     a0: DG.a0(sh, wEff), vPeak: pr.vPeak, profile: pr };
         }
         const M0 = TABLES.motion;
         const a = Math.max(1, M0.accelKmS2);
@@ -578,7 +584,16 @@
             ang = baseAng * 180 / Math.PI + 90;
         } else if (el < P.load + flyDur) {
             const k = (el - P.load) / flyDur;
-            u = k * k * (3 - 2 * k);            // разгон и торможение
+            // траектория по модели: s(t)/S (разгон парусом + торможение двигателем)
+            u = k * k * (3 - 2 * k);
+            if (typeof window !== 'undefined' && window.DarkSailGame) {
+                const DG = window.DarkSailGame;
+                const ddx = g.B.x - g.A.x, ddy = g.B.y - g.A.y;
+                const wE = Math.abs(DG.windAlong(ddx, ddy));
+                if (wE > DG.WIND_MAG * 0.02) {
+                    u = DG.shareAt(g.km, DG.ship(art, shipSail(art)), wE, el - P.load);
+                }
+            }
             x = S.x + (E.x - S.x) * u;
             y = S.y + (E.y - S.y) * u;
             ang = baseAng * 180 / Math.PI + 90;
@@ -661,8 +676,15 @@
             u = 0; ph = 'load';
         } else if (el < P.load + durTravel) {
             const k = (el - P.load) / durTravel;
-            // плавное торможение у цели и разгон у старта
+            // физическая траектория s(t)/S (разгон парусом, торможение манёвровым двигателем)
             u = k * k * (3 - 2 * k);
+            if (typeof window !== 'undefined' && window.DarkSailGame) {
+                const DG = window.DarkSailGame;
+                const wE = Math.abs(DG.windAlong(dirX, dirY));
+                if (wE > DG.WIND_MAG * 0.02) {
+                    u = DG.shareAt(km, DG.ship(art, shipSail(art)), wE, el - P.load);
+                }
+            }
             x = startX + (endX - startX) * u;
             y = startY + (endY - startY) * u;
             ang = baseAng * 180 / Math.PI + 90;
@@ -698,7 +720,7 @@
             x: x, y: y, ang: ang,
             u: u, phase: ph,
             opacity: (ph === 'load' || ph === 'unload') ? 0.85 : 1,
-            lenPx: lenPx, km: km, vKmS: v, span: span,
+            lenPx: lenPx, km: km, vKmS: shipSpeed(art || 'jet_scout'), span: span,
             durTravel: durTravel, orbitDur: orbitDur, landDur: landDur, el: el,
             art: art || 'jet_scout'
         };
@@ -736,7 +758,14 @@
         const sPhase = (t / dur) + (phase || 0) * 2;
         const wv = ((sPhase % 2) + 2) % 2;
         const u = wv < 1 ? wv : 2 - wv;
-        const e = u * u * (3 - 2 * u);
+        let e = u * u * (3 - 2 * u);
+        if (typeof window !== 'undefined' && window.DarkSailGame) {
+            const DG = window.DarkSailGame;
+            const wE = Math.abs(DG.windAlong(bx - ax, by - ay));
+            if (wE > DG.WIND_MAG * 0.02) {
+                e = DG.shareAt(km, DG.ship(art || 'ion_courier', shipSail(art || 'ion_courier')), wE, u * dur);
+            }
+        }
         const w = 1 - e;
         const x = w * w * ax + 2 * w * e * cx + e * e * bx;
         const y = w * w * ay + 2 * w * e * cy + e * e * by;

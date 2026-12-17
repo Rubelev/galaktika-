@@ -3076,6 +3076,22 @@ switch ($action) {
                             'log' => bot_log_recent($limit, $bot, $lvl),
                             'issues' => bot_issues('open', 50)));
 
+    // ---------------- ЖУРНАЛ МАТЕМАТИКИ ПАРУСА ----------------
+    case 'sail_log':
+        $sailFile = $dataDir . '/sail-log.json';
+        if ($method === 'POST') {
+            $all = load_json($sailFile, array());
+            if (!is_array($all)) $all = array();
+            $in = isset($input['entries']) && is_array($input['entries']) ? $input['entries'] : array();
+            foreach (array_slice($in, -500) as $e) $all[] = $e;
+            if (count($all) > 5000) $all = array_slice($all, -5000);
+            save_json($sailFile, $all);
+            json_out(200, array('ok' => true, 'count' => count($all)));
+        }
+        $all = load_json($sailFile, array());
+        json_out(200, array('ok' => true, 'count' => is_array($all) ? count($all) : 0,
+                            'last' => array_slice((array)$all, -20)));
+
     case 'clientlog_clear':
         if ($method !== 'POST') json_out(405, array('error' => 'method'));
         if (!$isAdmin) json_out(403, array('error' => 'только администратор'));

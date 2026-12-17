@@ -1,20 +1,22 @@
 // ============================================================================
-//  DARK-SAIL-GAME.JS — игровой слой «Тёмного паруса».
+//  DARK-SAIL-GAME.JS — игровой слой «Тёмного паруса» (ядро).
 //
-//  Связывает физику dark-sail.js с кораблями игры:
-//    • ветер в плоскости эклиптики (проекция 3D-ветра) — WIND = (−113.6; +25.5) км/с;
-//    • парус корабля: масса, площадь A_geom, когерентность C, C_D = 1;
-//    • время перелёта: только по ветру (W·d > 0), иначе маршрут недоступен.
+//  Здесь ВСЯ математика движения:
+//    • ветер в плоскости эклиптики: W = (−113.6; +25.5) км/с, |W| = 116.43;
+//    • 2D-проекция 3D-ветра; опционально годовая модуляция (seasonFactor);
+//    • 9 корпусов (масса, парус A_geom, доля когерентности, манёвровый двигатель);
+//    • разгон парусом + торможение манёвровым двигателем (этап торможения);
+//    • лавировка только при наличии второй опоры (keel) — гравитационный киль;
+//    • доля пути s(t)/S для анимации (физическая траектория, не smoothstep).
 //
-//  Формула вдоль маршрута (d — единичный вектор маршрута):
-//    w_eff = W · d                     (км/с, >0 — по ветру)
-//    a₀    = C_D ρ |W| w_eff A_eff / M  (м/с², проекция силы на маршрут)
-//    v_term = w_eff                    (км/с, потолок — НЕ 230, а проекция ветра)
-//    s(t)  = v_w t − (v_w²/a₀) ln(1 + a₀t/v_w)
-//
-//  Эталон из модели (100 т, C=10¹², A_geom=3.47·10⁴ м², C_D=1) при
-//  w_eff = |W| даёт 1g только для полного ветра 230 км/с. В плоскости
-//  эклиптики |W_2D| = 116,4 км/с — поэтому a₀ в игре в 3,9 раза меньше.
+//  Формулы (d — единичный вектор маршрута):
+//    w_eff = |W·d|                     км/с (по ветру; при keel=false — только >0)
+//    a₀    = C_D ρ |W| w_eff A_eff / M  м/с², A_eff = C·A_geom
+//    v(t)  = v_w t/(1 + a₀t/v_w)… (см. ниже)  v_w = w_eff·1000 м/с
+//    s(v)  = (v_w²/a₀)·[x − ln(1+x)],  x = v/(v_w − v)
+//    торможение: b = тяга/масса (м/с²), s_b = v_b²/(2b), t_b = v_b/b
+//    S = s_acc(v_b) + v_b²/(2b)  →  v_b бисекцией, t = t_acc(v_b) + v_b/b
+//    тепло: P_inc − P_use; P_inc = ½ρ|u|u²·C·A_geom
 // ============================================================================
 (function (root, factory) {
     if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -27,13 +29,11 @@
     const BASE_C = 1e12;         // когерентность эталона
     const AREA_PER_TON = 347;    // м² на тонну (100 т → 3,47·10⁴ м²)
     const WIND = { x: -113.6, y: 25.5 };   // км/с, проекция на плоскость эклиптики
-    const WIND_MAG = Math.hypot(WIND.x, WIND.y);   // 116,4 км/с
+    const WIND_MAG = Math.hypot(WIND.x, WIND.y);   // 116.43 км/с
+    const V_EARTH = 29.8;        // км/с
+    const YEAR_S = 3.156e7;
 
     // СХЕМА КОРАБЛЕЙ «ТЁМНЫЙ ПАРУС» (17.12.2026).
-    // Площадь паруса A_geom = AREA_PER_TON × масса (эталон: 100 т → 3,47·10⁴ м²).
-    // Когерентность C = BASE_C × share × тюнинг(двигатель/технологии).
-    // Двигатель (drive) — ТОЛЬКО манёвровый: старт, посадка, орбита, док.
-    // thrust — тяга одного двигателя, кН; engines — число двигателей.
     const HULLS = {
         jet_scout:          { mass: 45,  share: 0.40, drive: 'jet',    engines: 1, thrust: 450,  orderCls: 'light' },
         jet_hauler:         { mass: 320, share: 0.30, drive: 'jet',    engines: 2, thrust: 800,  orderCls: 'hauler' },
@@ -46,17 +46,30 @@
         grav_colossus:      { mass: 600, share: 0.25, drive: 'grav',   engines: 4, thrust: 700,  orderCls: 'heavy' }
     };
 
-    // Классы кораблей (совпадают с motion-core.js и motion_core.php)
+    // Классы приказов (motion-core.js / motion_core.php). aMan — манёвровое
+    // ускорение (км? нет — кН/т = м/с²): fighter 2700/120, light 450/45,
+    // hauler 1600/320, heavy 3300/260.
     const CLS = {
-        fighter: { mass: 120, share: 1.00 },
-        light:   { mass: 45,  share: 0.40 },
-        hauler:  { mass: 320, share: 0.30 },
-        heavy:   { mass: 260, share: 0.30 }
+        fighter: { mass: 120, share: 1.00, aMan: 22.50 },
+        light:   { mass: 45,  share: 0.40, aMan: 10.00 },
+        hauler:  { mass: 320, share: 0.30, aMan: 5.00 },
+        heavy:   { mass: 260, share: 0.30, aMan: 12.6923 }
     };
 
     function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
-    // Параметры паруса корабля. opts: { engineLevel (0..5), techLevel (0..10) }
+    // Манёвровое ускорение борта (м/с²) по HULLS или CLS.
+    function hullAMan(art, opts) {
+        const o = opts || {};
+        const bonus = 1 + 0.08 * clamp(o.engineLevel || 0, 0, 5);
+        const h = HULLS[art];
+        if (h) return ((h.engines || 1) * (h.thrust || 100) * bonus) / h.mass;
+        const c = CLS[art];
+        if (c && c.aMan) return c.aMan * bonus;
+        return 0;
+    }
+
+    // Параметры паруса корабля. opts: { engineLevel (0..5), techLevel (0..10), mass, share }
     function ship(art, opts) {
         const o = opts || {};
         const h = HULLS[art];
@@ -70,75 +83,143 @@
         const aEff = coh * aGeom;              // м²
         return {
             mass: mass, share: share, coh: coh, aGeom: aGeom, aEff: aEff,
-            massKg: mass * 1000, cd: CD
+            massKg: mass * 1000, cd: CD, aMan: hullAMan(art, { engineLevel: o.engineLevel })
         };
     }
 
     // Эффективная скорость ветра вдоль единичного направления (км/с).
-    // >0 — по ветру; ≤0 — против/поперёк: парус идти не может.
-    function windAlong(dx, dy) {
+    // >0 — по ветру; ≤0 — против/поперёк. В игре берётся модуль (лавировка),
+    // если есть вторая опора — см. leg(..., { keel }).
+    function windAlong(dx, dy, tSec) {
         const len = Math.hypot(dx, dy) || 1;
-        return (WIND.x * dx + WIND.y * dy) / len;
+        let w = (WIND.x * dx + WIND.y * dy) / len;
+        if (typeof tSec === 'number') w *= seasonFactor(tSec);
+        return w;
+    }
+
+    // Годовая модуляция (2D): v_rel = |W| + v_earth·cos(2πt/T); давление ∝ v².
+    // Амплитуда в 2D — 2·v_earth/|W| = 0.512 (51 %), в 3D — 0.26 (26 %, см. dark-sail.js).
+    function seasonFactor(tSec) {
+        return 1 + 2 * (V_EARTH / WIND_MAG) * Math.cos(2 * Math.PI * (tSec || 0) / YEAR_S);
+    }
+
+    // Ветер с учётом сезона (км/с)
+    function windAt(tSec) {
+        const f = seasonFactor(tSec);
+        return { x: WIND.x * f, y: WIND.y * f, f: f };
     }
 
     // a₀ вдоль маршрута, м/с². wEff — км/с (>0).
     function a0(shipObj, wEff) {
         const w = wEff * 1000;
         const full = Math.hypot(WIND.x, WIND.y) * 1000;
-        // F = C_D ρ |W| w_eff A_eff;  M — в кг
         return CD * RHO * full * w * shipObj.aEff / shipObj.massKg;
     }
 
-    // Время достижения расстояния distKm при старте с покоя (бинарный поиск).
-    // Возвращает Infinity, если ветер не помогает (wEff ≤ 0).
-    function timeForDistance(distKm, shipObj, wEff) {
-        if (!(wEff > 0)) return Infinity;
+    // ---- профиль перелёта (кэш) --------------------------------------------
+    const _cache = new Map();
+    function cacheKey(distKm, s, wEff, brakeAccel, seasonT) {
+        return [distKm, s.massKg, s.aEff, s.aMan, wEff, brakeAccel, seasonT || 0].join('|');
+    }
+
+    function sAccOf(v, a, vw) {
+        if (!(v < vw)) return Infinity;
+        const x = v / (vw - v);
+        return (vw * vw / a) * (x - Math.log(1 + x));
+    }
+
+    // Возвращает профиль: {ok, total, tAcc, tBrake, vPeak, vB, a, vw, S, sAcc, sBrake, brake, wEff}
+    function profile(distKm, shipObj, wEff, opts) {
+        const o = opts || {};
+        if (!(wEff > 0)) return { ok: false, total: Infinity, wEff: 0, reason: 'no-wind' };
         const a = a0(shipObj, wEff);
-        if (!(a > 0)) return Infinity;
+        if (!(a > 0)) return { ok: false, total: Infinity, wEff: wEff, reason: 'a0=0' };
         const vw = wEff * 1000;
-        const S = Math.max(1, distKm * 1000);
-        let lo = 0, hi = Math.max(1e3, S / vw * 1.0001 + 1e12);
-        for (let i = 0; i < 200; i++) {
-            const mid = (lo + hi) / 2;
-            const s = vw * mid - (vw * vw / a) * Math.log(1 + a * mid / vw);
-            if (s < S) lo = mid; else hi = mid;
+        const S = Math.max(1, (distKm || 0) * 1000);
+        const brake = (o.brake === false) ? 0 : (shipObj.aMan > 0 ? shipObj.aMan : 0);
+        const ck = cacheKey(distKm, shipObj, wEff, brake, o.seasonTime);
+        const hit = _cache.get(ck);
+        if (hit) return hit;
+
+        let p;
+        if (brake > 0) {
+            let lo = 0, hi = vw * (1 - 1e-12);
+            for (let i = 0; i < 200; i++) {
+                const mid = (lo + hi) / 2;
+                const s = sAccOf(mid, a, vw) + mid * mid / (2 * brake);
+                if (s < S) lo = mid; else hi = mid;
+            }
+            const vB = (lo + hi) / 2;
+            const x = vB / (vw - vB);
+            const tAcc = (vw / a) * x;
+            const sAcc = sAccOf(vB, a, vw);
+            const tBrake = vB / brake;
+            p = { ok: true, total: tAcc + tBrake, tAcc: tAcc, tBrake: tBrake, vPeak: vB, vB: vB,
+                  a: a, vw: vw, S: S, sAcc: sAcc, sBrake: Math.max(0, S - sAcc), brake: brake, wEff: wEff };
+        } else {
+            let lo = 0, hi = Math.max(1e3, S / vw * 1.0001 + 1e12);
+            for (let i = 0; i < 200; i++) {
+                const mid = (lo + hi) / 2;
+                const s = vw * mid - (vw * vw / a) * Math.log(1 + a * mid / vw);
+                if (s < S) lo = mid; else hi = mid;
+            }
+            const t = (lo + hi) / 2;
+            const v = vw * (a * t / vw) / (1 + a * t / vw);
+            p = { ok: true, total: t, tAcc: t, tBrake: 0, vPeak: v, vB: v, a: a, vw: vw,
+                  S: S, sAcc: S, sBrake: 0, brake: 0, wEff: wEff };
         }
-        return (lo + hi) / 2;
+        if (_cache.size > 6000) _cache.clear();
+        _cache.set(ck, p);
+        return p;
+    }
+
+    // Время достижения расстояния distKm. opts: {brake:false} — без торможения.
+    function timeForDistance(distKm, shipObj, wEff, opts) {
+        return profile(distKm, shipObj, wEff, opts).total;
     }
 
     // Доля пройденного пути по времени (для анимации). tSec — игровые секунды.
-    function shareAt(distKm, shipObj, wEff, tSec) {
-        if (!(wEff > 0)) return 0;
-        const total = timeForDistance(distKm, shipObj, wEff);
-        if (!isFinite(total) || total <= 0) return 0;
-        const a = a0(shipObj, wEff);
-        const vw = wEff * 1000;
-        const t = clamp(tSec, 0, total);
-        const s = vw * t - (vw * vw / a) * Math.log(1 + a * t / vw);
-        return clamp(s / Math.max(1, distKm * 1000), 0, 1);
+    function shareAt(distKm, shipObj, wEff, tSec, opts) {
+        const p = profile(distKm, shipObj, wEff, opts);
+        if (!p.ok || !isFinite(p.total) || p.total <= 0) return 0;
+        const t = clamp(tSec, 0, p.total);
+        let s;
+        if (p.brake > 0) {
+            if (t < p.tAcc) {
+                const x = p.a * t / p.vw;
+                s = (p.vw * p.vw / p.a) * (x - Math.log(1 + x));
+            } else {
+                const tb = t - p.tAcc;
+                s = p.sAcc + p.vB * tb - 0.5 * p.brake * tb * tb;
+            }
+        } else {
+            const x = p.a * t / p.vw;
+            s = (p.vw * p.vw / p.a) * (x - Math.log(1 + x));
+        }
+        return clamp(s / p.S, 0, 1);
     }
 
-    // Полный расчёт перелёта: {ok, sec, wEff, a0, vTerm, share(prof, t)}
-    // Лавировка: в игре используется модуль проекции ветра на маршрут
-    // (гравитационный киль у Солнца/планеты — «вторая опора» из модели).
-    // Знак сохраняется в поле tack: true — маршрут идёт «в лоб», но лавировкой.
+    // Полный расчёт перелёта. opts: {engineLevel, techLevel, brake, keel}
+    //   keel: есть вторая опора (гравитационный киль) → лавировка |W·d|.
+    //   keel=false: ход только по ветру (W·d > 0), иначе ok=false.
     function leg(distKm, art, dirX, dirY, opts) {
-        const s = ship(art, opts);
-        const signed = windAlong(dirX, dirY);
+        const o = opts || {};
+        const s = ship(art, o);
+        const signed = windAlong(dirX, dirY, o.seasonTime);
         const wEff = Math.abs(signed);
-        const ok = wEff > WIND_MAG * 0.02;
-        const sec = ok ? timeForDistance(distKm, s, wEff) : Infinity;
+        const keel = (o.keel === false) ? false : true;
+        const ok = (wEff > WIND_MAG * 0.02) && (keel || signed > 0);
+        const p = ok ? profile(distKm, s, wEff, o) : { ok: false, total: Infinity, wEff: wEff };
         return {
-            ok: ok, sec: sec, wEff: wEff, vTerm: wEff, tack: signed < 0,
-            a0: ok ? a0(s, wEff) : 0, ship: s,
-            timeForDistance: function (d) { return timeForDistance(d, s, wEff); },
-            shareAt: function (t) { return shareAt(distKm, s, wEff, t); }
+            ok: ok, sec: p.total, wEff: wEff, vTerm: wEff, tack: signed < 0, keel: keel,
+            a0: ok ? a0(s, wEff) : 0, ship: s, profile: p,
+            timeForDistance: function (d) { return timeForDistance(d, s, wEff, o); },
+            shareAt: function (t) { return shareAt(distKm, s, wEff, t, o); }
         };
     }
 
     // Манёвровый двигатель: ускорение = тяга/масса (кН/т = м/с²).
-    // Используется ТОЛЬКО для старта, посадки, орбиты и стыковки — не для
-    // межпланетного хода (ход — только парус).
+    // Используется ТОЛЬКО для старта, посадки, орбиты, стыковки и ТОРМОЖЕНИЯ.
     function maneuver(art, opts) {
         const o = opts || {};
         const h = HULLS[art];
@@ -146,22 +227,33 @@
         const eng = 1 + 0.08 * clamp(o.engineLevel || 0, 0, 5);
         const mass = h.mass;
         const totalKn = (h.engines || 1) * (h.thrust || 100) * eng;
-        const accel = totalKn / mass;                 // м/с²
+        const accel = totalKn / mass;
         return {
             drive: h.drive, mass: mass, engines: h.engines,
             thrustKn: Math.round(totalKn),
             accel: Math.round(accel * 100) / 100,
-            dv1kmS: Math.round(1000 / accel),          // сек на 1 км/с манёвра
+            dv1kmS: Math.round(1000 / accel),
             timeDvKmS: function (dvKmS) { return Math.round((dvKmS * 1000) / accel); }
         };
     }
 
+    // Тепло при разгоне до v (Вт): P_inc − P_use; v=0 → весь поток в тепло.
+    function heatAt(shipObj, wEff, v) {
+        if (!(wEff > 0)) return 0;
+        const vw = wEff * 1000;
+        const vv = (v === undefined) ? 0 : v;
+        const flux = 0.5 * RHO * Math.abs(vw - vv) * (vw - vv) * (vw - vv) * shipObj.aEff;
+        const use = CD * RHO * Math.abs(vw - vv) * (vw - vv) * shipObj.aEff * vv;
+        return Math.max(0, flux - use);
+    }
+
     return {
-        HULLS: HULLS, maneuver: maneuver,
+        HULLS: HULLS, maneuver: maneuver, hullAMan: hullAMan,
         RHO: RHO, CD: CD, BASE_C: BASE_C, AREA_PER_TON: AREA_PER_TON,
-        WIND: WIND, WIND_MAG: WIND_MAG,
+        WIND: WIND, WIND_MAG: WIND_MAG, V_EARTH: V_EARTH,
         CLS: CLS,
-        ship: ship, windAlong: windAlong, a0: a0,
-        timeForDistance: timeForDistance, shareAt: shareAt, leg: leg
+        ship: ship, windAlong: windAlong, windAt: windAt, seasonFactor: seasonFactor, a0: a0,
+        profile: profile, timeForDistance: timeForDistance, shareAt: shareAt, leg: leg,
+        heatAt: heatAt
     };
 });
