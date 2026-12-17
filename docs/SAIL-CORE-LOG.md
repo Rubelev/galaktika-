@@ -60,3 +60,14 @@
 - Живой Edge 17.12: factor 1.491; new spans: earth-mars 10.7, mars-jupiter 9.2, jupiter-saturn 38.9, earth-jupiter 18.1 сут; w_eff ~170.6–173.5 км/с; карточка: ветер 173.6, ускорение 1.50, торможение 4.3 ч, тепло 8.7 ГВт, Земля→Марс 10.5 сут.
 - PHP: 1 а.е. light 13.524 сут, fighter 11.947 сут (factor 1.4913), lint OK.
 - Матрица «Ветры Галактики» — базовая (без сезона, brake:false); для сезонной версии нужен пересчёт с brake:true и seasonTime.
+
+
+## Темп игры 3600 (зафиксировано 17.12)
+
+Решение: **1 секунда реального = 1 час игрового (3600×)** — базовый темп для всех игроков.
+- `DEFAULT_TIME_SCALE = 3600`; `MAX_TIME_SCALE = 21600` (игроку 1ч/6ч), админу/`?test=1` — 1д/1г.
+- Кнопки: ⏸ пауза / 1ч / 6ч (1д,1г — test-only); панель времени теперь видна всем игрокам.
+- `gnow()` = simulatedTime: сроки рейсов, строек, найма идут по игровому времени (Date.now заменён в этих местах).
+- dt-тики ускорены: `tickFactories(gdt)`, `tickPrices(gdt)`, `tickCombat(gdt)`, `tickPirateEconomy(gdt)`; tickNpcs cap 21600.
+- Проверено в Edge (админ-профиль): timeScale 3600, buttons ⏸ 1ч 6ч 1д 1г, setTimeMode('sixh')=21600, pause=0, hour=3600, ошибок 0.
+- НЕ сделано: серверные cron-тики (civ-tick/world-tick каждые 10 мин реального) и часть таймеров вне перечисленных (dockedUntil, tug, WRECKS) остались реальными.

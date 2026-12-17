@@ -982,9 +982,16 @@ body.test-mode .test-only { display: inline-block !important; }
     display: inline-flex !important;
 }
 .mode-btn[data-mode="hour"],
+.mode-btn[data-mode="sixh"] {
+    display: inline-flex !important;
+}
 .mode-btn[data-mode="day"],
 .mode-btn[data-mode="year"] {
     display: none !important;
+}
+body.test-mode .mode-btn[data-mode="day"],
+body.test-mode .mode-btn[data-mode="year"] {
+    display: inline-flex !important;
 }
 
 

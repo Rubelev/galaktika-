@@ -505,7 +505,7 @@ function updateAuthUI() {
         creditsEl.textContent = Math.round(currentUser.credits).toLocaleString('ru-RU') + ' кр';
         leftMenu.style.display = 'flex'; controlPanel.style.display = 'block'; solarContainer.style.visibility = 'visible';
         // Ускорение времени — инструмент разработчика, игроку оно не нужно.
-        timeControl.style.display = currentUser.role === 'admin' ? 'flex' : 'none';
+        timeControl.style.display = 'flex';   // темп: пауза / 1ч / 6ч — доступно всем игрокам
         adminBtn.style.display = currentUser.role === 'admin' ? 'block' : 'none';
     } else { 
         overlay.style.display = 'flex'; timeControl.style.display = 'none'; adminBtn.style.display = 'none'; userInfo.innerText = ''; 
@@ -2004,7 +2004,7 @@ function tickConsumption(days) {
 // и сразу начинают есть.
 function tickHiring() {
     if (!window.HIRING_QUEUE || !window.HIRING_QUEUE.length) return;
-    const now = Date.now();
+    const now = gnow();
     const left = [];
     window.HIRING_QUEUE.forEach(q => {
         if (now >= q.at) {
@@ -2109,7 +2109,7 @@ function tickPopulation(gameYears) {
 function tickNpcs(dtMs) {
     // шаг NPC привязан к скорости времени: при 1x и паузе колонии не развиваются
     if (typeof timeScale === 'number' && timeScale <= 0) return;
-    npcAccum += dtMs * Math.min(Math.max(timeScale, 0.0001), 3600);
+    npcAccum += dtMs * Math.min(Math.max(timeScale, 0.0001), 21600);
     while (npcAccum >= 10000) { npcAccum -= 10000; npcStep(); }
 }
 
@@ -5037,7 +5037,7 @@ const GAME_OFFSET_MS = (() => {
 })();
 // По умолчанию 1 секунда реального времени = 1 игровая МИНУТА (60×).
 // Было 3600× (1 с = 1 час) — планеты крутились слишком быстро и «не читались».
-const DEFAULT_TIME_SCALE = 1;   // реальное время: 1 с = 1 с
+const DEFAULT_TIME_SCALE = 3600;  // 1 с реального = 1 час игрового (решено 17.12)
 // Ускоренное время (1ч, 1д, 1г) — инструмент тестирования, а не игровая механика.
 // Включается только флагом ?test=1, на локальном хосте или админом.
 const TIME_TEST_MODE = (() => {
@@ -5048,11 +5048,13 @@ const TIME_TEST_MODE = (() => {
         return !!(u && (u.admin === true || u.role === 'admin'));
     } catch (e) { return false; }
 })();
-const MAX_TIME_SCALE = TIME_TEST_MODE ? 31557600 : 60;   // 1x реальное время, 1м = 60×
+const MAX_TIME_SCALE = TIME_TEST_MODE ? 31557600 : 21600;   // игроку: 1ч (3600) и 6ч (21600)
 
 let timeScale = DEFAULT_TIME_SCALE;   // по умолчанию 1 с = 1 с (реальное время)
 let simulatedTime = Date.now() + GAME_OFFSET_MS;
 let lastRealTime = performance.now();
+// Игровое «сейчас» для всех сроков (стройка, рейсы, наём): идёт с темпом timeScale.
+function gnow() { return (typeof simulatedTime === 'number') ? simulatedTime : Date.now(); }
 
 function syncTimeUI(mode) {
     document.querySelectorAll('.mode-btn').forEach(b => { if (b.dataset.mode) b.classList.toggle('active', b.dataset.mode === mode); });
@@ -5066,6 +5068,7 @@ window.setTimeMode = (mode) => {
     if (mode === 'real') scaleValue = 1;      // 1 секунда = 1 секунда
     if (mode === 'min') scaleValue = 60;
     if (mode === 'hour') scaleValue = 3600;
+    if (mode === 'sixh') scaleValue = 21600;
     if (mode === 'day') scaleValue = 86400;
     if (mode === 'year') scaleValue = 31557600;
     if (scaleValue > MAX_TIME_SCALE) {
@@ -5082,6 +5085,7 @@ function modeForScale(value) {
     if (value === 1) return 'real';
     if (value === 60) return 'min';
     if (value === 3600) return 'hour';
+    if (value === 21600) return 'sixh';
     if (value === 86400) return 'day';
     if (value === 31557600) return 'year';
     return null;
@@ -5643,7 +5647,7 @@ window.startTrip = (index) => {
     const mins = tripMinutes(route.hours);
     currentUser.trips.push({
         shipIndex: index, route: route.id, routeName: route.name, risk: route.risk,
-        margin: route.margin, cost: cargoCost, artifact: carried, endsAt: Date.now() + mins * 60000, minutes: mins
+        margin: route.margin, cost: cargoCost, artifact: carried, endsAt: gnow() + mins * 60000, minutes: mins
     });
     saveUser(); renderDock(); updateCredits();
     notify(`Борт ушёл: ${route.name}, ${mins} мин`);
@@ -5651,7 +5655,7 @@ window.startTrip = (index) => {
 
 function tickTrips() {
     if (!currentUser || !Array.isArray(currentUser.trips) || !currentUser.trips.length) return;
-    const now = Date.now();
+    const now = gnow();
     for (let i = currentUser.trips.length - 1; i >= 0; i--) {
         const t = currentUser.trips[i];
         if (now < t.endsAt) continue;
@@ -5940,7 +5944,7 @@ function renderDock() {
                     ? `<button class="auth-btn" style="margin-top:6px;border-color:rgba(255,120,80,0.7);color:#ffb37a" onclick="openFlightFor(${i})">⚔ В бой</button>`
                     : '');
             const tripBtn = trip
-                ? `<div class="trip-line">в рейсе: ${trip.routeName} · осталось ${Math.max(0, Math.ceil((trip.endsAt - Date.now()) / 60000))} мин</div>`
+                ? `<div class="trip-line">в рейсе: ${trip.routeName} · осталось ${Math.max(0, Math.ceil((trip.endsAt - gnow()) / 60000))} мин</div>`
                 : `<button class="auth-btn" style="margin-top:6px" onclick="startTrip(${i})">Отправить в рейс</button>`;
             html += `<div class="dock-slot filled">${shipCardHtml(ship.id, modBtn + tripBtn + `<button class="auth-btn" style="margin-top:6px" onclick="sellShip(${i})">Продать за ${Math.round(SHIPS[ship.id].price * 0.6).toLocaleString()} кр</button>`)}</div>`;
         } else {
@@ -5955,7 +5959,7 @@ function renderDock() {
     if (currentUser.buildQueue.length) {
         html += '<h3 style="margin:26px 0 12px; font-weight:400">Строится</h3><div class="build-queue">';
         currentUser.buildQueue.forEach(q => {
-            const left = Math.max(0, q.endsAt - Date.now());
+            const left = Math.max(0, q.endsAt - gnow());
             const pct = Math.round(100 - (left / (q.minutes * 60000)) * 100);
             html += `<div class="build-row"><span>${q.name}</span><i><b style="width:${pct}%"></b></i><em>${Math.ceil(left / 60000)} мин</em></div>`;
         });
@@ -6124,7 +6128,7 @@ window.buildPlant = (id) => {
     currentUser.credits -= price;
     currentUser.resources.steel -= pSteel;
     const pMin = levelTime(b.time, lvl);
-    currentUser.buildQueue.push({ kind: 'plant', id: id, name: b.name, minutes: pMin, endsAt: Date.now() + pMin * 60000 });
+    currentUser.buildQueue.push({ kind: 'plant', id: id, name: b.name, minutes: pMin, endsAt: gnow() + pMin * 60000 });
     saveUser(); renderDock(); updateCredits();
 };
 
@@ -6139,7 +6143,7 @@ window.buildCloner = () => {
     currentUser.credits -= cost;
     currentUser.resources.steel -= steel;
     currentUser.resources.chips -= chips;
-    currentUser.buildQueue.push({ kind: 'cloner', id: 'cloner', name: 'Комплекс клонирования', minutes: 22, endsAt: Date.now() + 22 * 60000 });
+    currentUser.buildQueue.push({ kind: 'cloner', id: 'cloner', name: 'Комплекс клонирования', minutes: 22, endsAt: gnow() + 22 * 60000 });
     saveUser(); renderDock(); updateCredits();
 };
 
@@ -6194,7 +6198,7 @@ window.buildMedical = () => {
     currentUser.credits -= cost;
     currentUser.resources.steel -= steel;
     currentUser.resources.chips -= chips;
-    currentUser.buildQueue.push({ kind: 'med', id: 'medmodule', name: 'Медицинский модуль', minutes: 25, endsAt: Date.now() + 25 * 60000 });
+    currentUser.buildQueue.push({ kind: 'med', id: 'medmodule', name: 'Медицинский модуль', minutes: 25, endsAt: gnow() + 25 * 60000 });
     saveUser(); renderDock(); updateCredits();
 };
 
@@ -6217,7 +6221,7 @@ window.buildHabitat = () => {
     if ((currentUser.resources.steel || 0) < steel) { notify('Нужно ' + steel + ' т стали'); return; }
     currentUser.credits -= cost;
     currentUser.resources.steel -= steel;
-    currentUser.buildQueue.push({ kind: 'habitat', id: 'habitat', name: 'Жилой массив', minutes: 12, endsAt: Date.now() + 12 * 60000 });
+    currentUser.buildQueue.push({ kind: 'habitat', id: 'habitat', name: 'Жилой массив', minutes: 12, endsAt: gnow() + 12 * 60000 });
     saveUser(); renderDock(); updateCredits();
 };
 
@@ -6243,14 +6247,14 @@ window.buildFactory = (fid) => {
     currentUser.credits -= price;
     currentUser.resources.steel -= steelNeed;
     const fmin = levelTime(FACTORY_BUILD_MIN + lvl, lvl);
-    currentUser.buildQueue.push({ kind: 'factory', id: fid, name: f.name, endsAt: Date.now() + fmin * 60000, minutes: fmin });
+    currentUser.buildQueue.push({ kind: 'factory', id: fid, name: f.name, endsAt: gnow() + fmin * 60000, minutes: fmin });
     saveUser(); renderDock(); updateCredits();
 };
 
 // Завершение строек: раз в кадр проверяем, не истекло ли время.
 function tickBuilds() {
     if (!currentUser || !Array.isArray(currentUser.buildQueue) || !currentUser.buildQueue.length) return;
-    const now = Date.now();
+    const now = gnow();
     let changed = false;
     for (let i = currentUser.buildQueue.length - 1; i >= 0; i--) {
         const q = currentUser.buildQueue[i];
@@ -6488,7 +6492,7 @@ window.buyShip = (shipId) => {
     currentUser.credits -= s.price;
     Object.keys(s.parts || {}).forEach(k => { currentUser.resources[k] = (currentUser.resources[k] || 0) - s.parts[k]; });
     const minutes = Math.max(1, Math.round((SHIP_BUILD_MIN[shipId] || 5) * (1 - 0.03 * researchLevel('precision') - 0.02 * researchLevel('biomat'))));
-    currentUser.buildQueue.push({ kind: 'ship', id: shipId, name: s.name, endsAt: Date.now() + minutes * 60000, minutes: minutes });
+    currentUser.buildQueue.push({ kind: 'ship', id: shipId, name: s.name, endsAt: gnow() + minutes * 60000, minutes: minutes });
     saveUser(); renderDock(); updateCredits();
 };
 
@@ -8861,12 +8865,13 @@ function animate() {
         if (runLogic) {
             const dt = logicAccum;
             logicAccum = 0;
-            tickFactories(dt);
+            const gdt = dt * (typeof timeScale === 'number' ? timeScale : 1);
+            tickFactories(gdt);
             tickBuilds();
-            tickPrices(dt);
+            tickPrices(gdt);
             tickTrips();
-            tickCombat(dt);
-            tickPirateEconomy(dt);
+            tickCombat(gdt);
+            tickPirateEconomy(gdt);
             checkCoalition();
         }
         // население растёт по игровому времени: 30 суток = 1/12 года
@@ -9533,14 +9538,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // Раньше подсветка показывала «1x», хотя время шло в 60 раз быстрее.
     // РЕАЛЬНОЕ ВРЕМЯ: по умолчанию 1 секунда = 1 секунда.
     // Ускорения (мин/сутки) игрок включает сам ползунком.
-    timeScale = 1;
-    syncTimeUI('real');
-    // Оставляем «пауза», «1x» и «1м» (ускорение 60×). Сутки/год — убираем.
-    document.querySelectorAll('.mode-btn[data-mode="hour"], .mode-btn[data-mode="day"],' +
-        ' .mode-btn[data-mode="year"]').forEach(b => { b.style.display = 'none'; });
-    document.querySelectorAll('.mode-btn[data-mode="min"]').forEach(b => {
-        b.style.setProperty('display', 'inline-flex', 'important');
-    });
+    // ТЕМП ИГРЫ (зафиксировано 17.12): 1 секунда реального = 1 час игрового (3600×).
+    // Игроку доступны пауза / 1ч / 6ч; 1д и 1г — только тест-режим (админ, ?test=1).
+    timeScale = DEFAULT_TIME_SCALE;
+    syncTimeUI(modeForScale(timeScale));
     // ?speed=min|sec — ручной выбор темпа для тестов и ссылок
     (function applySpeedParam() {
         const sp = new URLSearchParams(location.search).get('speed');
