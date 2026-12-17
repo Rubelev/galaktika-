@@ -65,6 +65,19 @@
             if (!best || arr < best.arr) best = { dep: s, arr: arr, sec: tr.sec, wait: s - t0, wStar: tr.wStar };
         }
         if (!best) return null;
+        // адаптивное уточнение: локальный поиск вокруг лучшего грубого старта
+        let half = st * DAY;
+        for (let r = 0; r < 3; r++) {
+            const lo = Math.max(t0, best.dep - half), hi = best.dep + half, N = 16;
+            for (let j = 0; j <= N; j++) {
+                const s = lo + (hi - lo) * j / N;
+                const tr = travelSec(from, to, s, art);
+                if (!tr.ok) continue;
+                const arr = s + tr.sec;
+                if (arr < best.arr) best = { dep: s, arr: arr, sec: tr.sec, wait: s - t0, wStar: tr.wStar };
+            }
+            half = (hi - lo) / N;
+        }
         const nowArr = now && now.sec < 1e11 ? t0 + now.sec : null;
         return {
             from: from, to: to, art: art || routeArt(from, to),
@@ -103,6 +116,7 @@
             edges.push([r.from, r.to, r.art]); edges.push([r.to, r.from, r.art]);
         });
         const dist = {}; nodes.forEach(n => dist[n] = Infinity);
+        const prev = {};
         dist[from] = t0;
         let changed = true, iter = 0;
         while (changed && iter++ < 20) {
@@ -112,11 +126,13 @@
                 const w = bestDeparture(a, b, dist[a], art, horizon, step);
                 if (!w) continue;
                 const arr = w.arr;
-                if (arr < dist[b] - 1) { dist[b] = arr; changed = true; }
+                if (arr < dist[b] - 1) { dist[b] = arr; prev[b] = a; changed = true; }
             }
         }
         if (dist[to] === Infinity) return null;
-        return { from: from, to: to, days: (dist[to] - t0) / DAY, arrive: dist[to], dist: dist };
+        const path = [to]; let cur = to, guard = 0;
+        while (cur !== from && prev[cur] && guard++ < 20) { cur = prev[cur]; path.unshift(cur); }
+        return { from: from, to: to, days: (dist[to] - t0) / DAY, arrive: dist[to], dist: dist, path: path };
     }
 
     return { travelSec: travelSec, bestDeparture: bestDeparture, windows: windows, earliest: earliest };
