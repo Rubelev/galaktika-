@@ -71,3 +71,10 @@
 - dt-тики ускорены: `tickFactories(gdt)`, `tickPrices(gdt)`, `tickCombat(gdt)`, `tickPirateEconomy(gdt)`; tickNpcs cap 21600.
 - Проверено в Edge (админ-профиль): timeScale 3600, buttons ⏸ 1ч 6ч 1д 1г, setTimeMode('sixh')=21600, pause=0, hour=3600, ошибок 0.
 - НЕ сделано: серверные cron-тики (civ-tick/world-tick каждые 10 мин реального) и часть таймеров вне перечисленных (dockedUntil, tug, WRECKS) остались реальными.
+
+
+### Уточнение 17.12: у планет и квестов свой ход времени
+
+Планетарные действия (стройка, фабрики, наём, цены) и квесты НЕ ускоряются глобальным темпом — у них свой локальный ход времени.
+Возвращено: tickFactories(dt), tickPrices(dt), tickCombat(dt), tickPirateEconomy(dt) — без ×timeScale; buildQueue/hiring/UI-очередь снова на Date.now().
+Оставлено ускоренным только космическое движение: simulatedTime (+3600×), Motion.setScale, рейсы (trips: endsAt на gnow()), tickNpcs (cap 21600).

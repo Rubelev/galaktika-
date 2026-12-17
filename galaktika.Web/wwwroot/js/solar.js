@@ -2004,7 +2004,7 @@ function tickConsumption(days) {
 // и сразу начинают есть.
 function tickHiring() {
     if (!window.HIRING_QUEUE || !window.HIRING_QUEUE.length) return;
-    const now = gnow();
+    const now = Date.now();
     const left = [];
     window.HIRING_QUEUE.forEach(q => {
         if (now >= q.at) {
@@ -5959,7 +5959,7 @@ function renderDock() {
     if (currentUser.buildQueue.length) {
         html += '<h3 style="margin:26px 0 12px; font-weight:400">Строится</h3><div class="build-queue">';
         currentUser.buildQueue.forEach(q => {
-            const left = Math.max(0, q.endsAt - gnow());
+            const left = Math.max(0, q.endsAt - Date.now());
             const pct = Math.round(100 - (left / (q.minutes * 60000)) * 100);
             html += `<div class="build-row"><span>${q.name}</span><i><b style="width:${pct}%"></b></i><em>${Math.ceil(left / 60000)} мин</em></div>`;
         });
@@ -6128,7 +6128,7 @@ window.buildPlant = (id) => {
     currentUser.credits -= price;
     currentUser.resources.steel -= pSteel;
     const pMin = levelTime(b.time, lvl);
-    currentUser.buildQueue.push({ kind: 'plant', id: id, name: b.name, minutes: pMin, endsAt: gnow() + pMin * 60000 });
+    currentUser.buildQueue.push({ kind: 'plant', id: id, name: b.name, minutes: pMin, endsAt: Date.now() + pMin * 60000 });
     saveUser(); renderDock(); updateCredits();
 };
 
@@ -6143,7 +6143,7 @@ window.buildCloner = () => {
     currentUser.credits -= cost;
     currentUser.resources.steel -= steel;
     currentUser.resources.chips -= chips;
-    currentUser.buildQueue.push({ kind: 'cloner', id: 'cloner', name: 'Комплекс клонирования', minutes: 22, endsAt: gnow() + 22 * 60000 });
+    currentUser.buildQueue.push({ kind: 'cloner', id: 'cloner', name: 'Комплекс клонирования', minutes: 22, endsAt: Date.now() + 22 * 60000 });
     saveUser(); renderDock(); updateCredits();
 };
 
@@ -6198,7 +6198,7 @@ window.buildMedical = () => {
     currentUser.credits -= cost;
     currentUser.resources.steel -= steel;
     currentUser.resources.chips -= chips;
-    currentUser.buildQueue.push({ kind: 'med', id: 'medmodule', name: 'Медицинский модуль', minutes: 25, endsAt: gnow() + 25 * 60000 });
+    currentUser.buildQueue.push({ kind: 'med', id: 'medmodule', name: 'Медицинский модуль', minutes: 25, endsAt: Date.now() + 25 * 60000 });
     saveUser(); renderDock(); updateCredits();
 };
 
@@ -6221,7 +6221,7 @@ window.buildHabitat = () => {
     if ((currentUser.resources.steel || 0) < steel) { notify('Нужно ' + steel + ' т стали'); return; }
     currentUser.credits -= cost;
     currentUser.resources.steel -= steel;
-    currentUser.buildQueue.push({ kind: 'habitat', id: 'habitat', name: 'Жилой массив', minutes: 12, endsAt: gnow() + 12 * 60000 });
+    currentUser.buildQueue.push({ kind: 'habitat', id: 'habitat', name: 'Жилой массив', minutes: 12, endsAt: Date.now() + 12 * 60000 });
     saveUser(); renderDock(); updateCredits();
 };
 
@@ -6247,14 +6247,14 @@ window.buildFactory = (fid) => {
     currentUser.credits -= price;
     currentUser.resources.steel -= steelNeed;
     const fmin = levelTime(FACTORY_BUILD_MIN + lvl, lvl);
-    currentUser.buildQueue.push({ kind: 'factory', id: fid, name: f.name, endsAt: gnow() + fmin * 60000, minutes: fmin });
+    currentUser.buildQueue.push({ kind: 'factory', id: fid, name: f.name, endsAt: Date.now() + fmin * 60000, minutes: fmin });
     saveUser(); renderDock(); updateCredits();
 };
 
 // Завершение строек: раз в кадр проверяем, не истекло ли время.
 function tickBuilds() {
     if (!currentUser || !Array.isArray(currentUser.buildQueue) || !currentUser.buildQueue.length) return;
-    const now = gnow();
+    const now = Date.now();
     let changed = false;
     for (let i = currentUser.buildQueue.length - 1; i >= 0; i--) {
         const q = currentUser.buildQueue[i];
@@ -6492,7 +6492,7 @@ window.buyShip = (shipId) => {
     currentUser.credits -= s.price;
     Object.keys(s.parts || {}).forEach(k => { currentUser.resources[k] = (currentUser.resources[k] || 0) - s.parts[k]; });
     const minutes = Math.max(1, Math.round((SHIP_BUILD_MIN[shipId] || 5) * (1 - 0.03 * researchLevel('precision') - 0.02 * researchLevel('biomat'))));
-    currentUser.buildQueue.push({ kind: 'ship', id: shipId, name: s.name, endsAt: gnow() + minutes * 60000, minutes: minutes });
+    currentUser.buildQueue.push({ kind: 'ship', id: shipId, name: s.name, endsAt: Date.now() + minutes * 60000, minutes: minutes });
     saveUser(); renderDock(); updateCredits();
 };
 
@@ -8865,13 +8865,12 @@ function animate() {
         if (runLogic) {
             const dt = logicAccum;
             logicAccum = 0;
-            const gdt = dt * (typeof timeScale === 'number' ? timeScale : 1);
-            tickFactories(gdt);
+            tickFactories(dt);
             tickBuilds();
-            tickPrices(gdt);
+            tickPrices(dt);
             tickTrips();
-            tickCombat(gdt);
-            tickPirateEconomy(gdt);
+            tickCombat(dt);
+            tickPirateEconomy(dt);
             checkCoalition();
         }
         // население растёт по игровому времени: 30 суток = 1/12 года
