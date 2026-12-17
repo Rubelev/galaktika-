@@ -1187,7 +1187,7 @@ function combat_simulate($aSpec, $dSpec) {
     );
 }
 
-function combat_matrix($upgrade, $guns, $target) {
+function combat_matrix($upgrade, $guns, $target, $evadeLvl = 0) {
     $gunT = combat_gun_table();
     $resist = combat_resist_table();
     $targets = array(
@@ -1200,7 +1200,8 @@ function combat_matrix($upgrade, $guns, $target) {
     foreach ($gunT as $gid => $g) {
         $dmg = $g['dmg'] * (1 + 0.12 * $upgrade);
         $acc = $g['acc'] * (1 + 0.04 * $upgrade) * (1 - 0.04 * ($guns - 1));
-        $acc = min(0.98, max(0.20, $acc * (1 - $t['evade'])));
+        $evTarget = min(0.70, $t['evade'] * (1 + 0.06 * $evadeLvl));
+        $acc = min(0.98, max(0.20, $acc * (1 - $evTarget)));
         $shots = $g['rate'] * $guns;
         $perRound = $dmg * $acc * $shots;
         $rows[] = array(
@@ -3686,7 +3687,8 @@ switch ($action) {
         $q = isset($_GET['upgrade']) ? max(0, min(3, (int)$_GET['upgrade'])) : 0;
         $g = isset($_GET['guns']) ? max(1, min(5, (int)$_GET['guns'])) : 1;
         $t = isset($_GET['target']) ? (string)$_GET['target'] : 'balanced';
-        json_out(200, array('rows' => combat_matrix($q, $g, $t), 'upgrade' => $q, 'guns' => $g, 'target' => $t));
+        $ev = isset($_GET['evade']) ? max(0, min(3, (int)$_GET['evade'])) : 0;
+        json_out(200, array('rows' => combat_matrix($q, $g, $t, $ev), 'upgrade' => $q, 'guns' => $g, 'target' => $t, 'evade' => $ev));
 
     // ---- межпланетная торговля: вода Европы, водород Юпитера ----
     case 'trade_routes':

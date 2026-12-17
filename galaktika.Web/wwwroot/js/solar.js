@@ -5628,6 +5628,13 @@ const ROUTES_TRADE = [
 
 function tripMinutes(hours) { return Math.max(1, Math.round(hours * 60 / TRIP_SCALE)); }
 
+// Грузоподъёмность борта с учётом модернизации (ветка cargo: +10 %/ур.)
+function cargoCapacity(ship) {
+    const base = (SHIPS[ship.id] || {}).cargo || 0;
+    const lvl = (ship.mods && ship.mods.cargo) ? ship.mods.cargo : 0;
+    return Math.round(base * (1 + 0.10 * lvl));
+}
+
 window.startTrip = (index) => {
     ensureFleet(currentUser);
     const ship = currentUser.ships[index];
@@ -5635,7 +5642,7 @@ window.startTrip = (index) => {
     if (!Array.isArray(currentUser.trips)) currentUser.trips = [];
     if (currentUser.trips.some(t => t.shipIndex === index)) { notify('Этот борт уже в рейсе'); return; }
 
-    const cargoCost = Math.round(SHIPS[ship.id].cargo * 12);
+    const cargoCost = Math.round(cargoCapacity(ship) * 12);
     // если в трюме есть артефакт — везём его: на чужой бирже он дороже
     let carried = null;
     if (Array.isArray(currentUser.artifacts) && currentUser.artifacts.length) {

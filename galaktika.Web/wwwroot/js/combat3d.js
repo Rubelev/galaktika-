@@ -317,6 +317,8 @@
             '<div style="display:flex;gap:8px;margin:10px 0;flex-wrap:wrap">' +
             '<label style="color:#9fb2c6">модернизация оружия' +
             '<input id="cb-up" type="range" min="0" max="3" value="0" style="vertical-align:middle;margin-left:6px"></label>' +
+            '<label style="color:#9fb2c6">манёвренность цели (уклонение)' +
+            '<input id="cb-evade" type="range" min="0" max="3" value="0" style="vertical-align:middle;margin-left:6px"></label>' +
             '<label style="color:#9fb2c6">пушек' +
             '<input id="cb-guns" type="range" min="1" max="5" value="1" style="vertical-align:middle;margin-left:6px"></label>' +
             '<select id="cb-target" style="padding:6px;border-radius:7px;background:#0a1520;color:#dce8f7;border:1px solid #24405f">' +
@@ -332,7 +334,8 @@
             var up = document.getElementById('cb-up').value;
             var guns = document.getElementById('cb-guns').value;
             var tgt = document.getElementById('cb-target').value;
-            api('/api/combat/matrix?upgrade=' + up + '&guns=' + guns + '&target=' + tgt, null, 'GET')
+            var evd = document.getElementById('cb-evade').value;
+            api('/api/combat/matrix?upgrade=' + up + '&guns=' + guns + '&target=' + tgt + '&evade=' + evd, null, 'GET')
                 .then(function (res) {
                     var rows = res.rows || [];
                     var html = '<table style="width:100%;border-collapse:collapse">' +
@@ -350,6 +353,7 @@
                 });
         }
         document.getElementById('cb-up').oninput = draw;
+        document.getElementById('cb-evade').oninput = draw;
         document.getElementById('cb-guns').oninput = draw;
         document.getElementById('cb-target').onchange = draw;
         draw();
