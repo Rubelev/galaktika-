@@ -94,7 +94,7 @@
         const nowArr = now && now.sec < 1e11 ? t0 + now.sec : null;
         return {
             from: from, to: to, art: art || routeArt(from, to),
-            dep: best.dep, waitDays: best.wait / DAY, tripDays: best.sec / DAY,
+            dep: best.dep, arr: best.arr, waitDays: best.wait / DAY, tripDays: best.sec / DAY,
             arriveDays: (best.arr - t0) / DAY,
             nowDays: nowArr ? (nowArr - t0) / DAY : null,
             gainDays: nowArr ? (nowArr - best.arr) / DAY : null
