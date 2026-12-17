@@ -994,7 +994,9 @@ function ship_mod_branches() {
         'weapon' => array('name' => 'Оружие', 'stat' => 'урон', 'step' => 0.10),
         'shield' => array('name' => 'Щит', 'stat' => 'ёмкость и регенерация', 'step' => 0.10),
         'armor' => array('name' => 'Броня', 'stat' => 'сопротивление', 'step' => 0.10),
-        'engine' => array('name' => 'Двигатель', 'stat' => 'уклонение', 'step' => 0.10)
+        'engine' => array('name' => 'Двигатель', 'stat' => 'уклонение', 'step' => 0.10),
+        'cargo' => array('name' => 'Грузоподъёмность', 'stat' => 'трюм', 'step' => 0.10),
+        'maneuver' => array('name' => 'Манёвренность', 'stat' => 'уклонение (боевые корабли)', 'step' => 0.10)
     );
 }
 
@@ -1020,8 +1022,8 @@ function ship_stats_with_mods($ship) {
     $mods = isset($ship['mods']) && is_array($ship['mods']) ? $ship['mods'] : array();
     $bps = isset($ship['blueprints']) && is_array($ship['blueprints']) ? $ship['blueprints'] : array();
     $table = ship_blueprint_table();
-    $mult = array('dmg' => 1, 'shield' => 1, 'armor' => 1, 'evade' => 1, 'hull' => 1, 'energy' => 1, 'acc' => 1, 'pen' => 0);
-    foreach (array('weapon' => 'dmg', 'shield' => 'shield', 'armor' => 'armor', 'engine' => 'evade') as $branch => $stat) {
+    $mult = array('dmg' => 1, 'shield' => 1, 'armor' => 1, 'evade' => 1, 'hull' => 1, 'energy' => 1, 'acc' => 1, 'pen' => 0, 'cargo' => 1);
+    foreach (array('weapon' => 'dmg', 'shield' => 'shield', 'armor' => 'armor', 'engine' => 'evade', 'cargo' => 'cargo', 'maneuver' => 'evade') as $branch => $stat) {
         $lvl = isset($mods[$branch]) ? (int)$mods[$branch] : 0;
         $mult[$stat] *= (1 + 0.10 * $lvl);
     }
@@ -1066,7 +1068,8 @@ function combat_upgrades() {
         'weapon' => array('dmg' => 0.12, 'acc' => 0.04),
         'shield' => array('cap' => 0.18, 'regen' => 0.20),
         'armor' => array('armor' => 0.08),
-        'engine' => array('evade' => 0.06)
+        'engine' => array('evade' => 0.06),
+        'maneuver' => array('evade' => 0.06)
     );
 }
 
@@ -1086,19 +1089,20 @@ function combat_build($shipId, $spec) {
     $sl = isset($up['shield']) ? max(0, min(3, (int)$up['shield'])) : 0;
     $al = isset($up['armor']) ? max(0, min(3, (int)$up['armor'])) : 0;
     $el = isset($up['engine']) ? max(0, min(3, (int)$up['engine'])) : 0;
+    $ml = isset($up['maneuver']) ? max(0, min(3, (int)$up['maneuver'])) : 0;
     return array(
         'ship' => $shipId, 'name' => $base['name'], 'gun' => $gid, 'gunName' => $gun['name'],
         'gunType' => $gun['type'], 'guns' => $count,
         'hull' => (float)$base['hull'],
         'shield' => (float)$base['shield'] * (1 + 0.18 * $sl),
         'armor' => min(0.85, (float)$base['armor'] * (1 + 0.08 * $al)),
-        'evade' => min(0.70, (float)$base['evade'] * (1 + 0.06 * $el)),
+        'evade' => min(0.70, (float)$base['evade'] * (1 + 0.06 * $el + 0.06 * $ml)),
         'dmg' => (float)$gun['dmg'] * (1 + 0.12 * $wl),
         'rate' => (float)$gun['rate'],
         'acc' => (float)$gun['acc'] * (1 + 0.04 * $wl) * (1 - 0.04 * ($count - 1)),
         'pen' => (float)$gun['pen'],
         'regen' => (0.05 + 0.20 * $sl),
-        'levels' => array('weapon' => $wl, 'shield' => $sl, 'armor' => $al, 'engine' => $el)
+        'levels' => array('weapon' => $wl, 'shield' => $sl, 'armor' => $al, 'engine' => $el, 'maneuver' => $ml)
     );
 }
 

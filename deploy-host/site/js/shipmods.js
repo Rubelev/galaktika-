@@ -31,7 +31,9 @@
         weapon: { name: 'Оружие', stat: 'урон' },
         shield: { name: 'Щит', stat: 'ёмкость и регенерация' },
         armor: { name: 'Броня', stat: 'сопротивление' },
-        engine: { name: 'Двигатель', stat: 'уклонение' }
+        engine: { name: 'Двигатель', stat: 'уклонение' },
+        cargo: { name: 'Грузоподъёмность', stat: 'трюм' },
+        maneuver: { name: 'Манёвренность', stat: 'уклонение (боевые корабли)' }
     };
     var DEFAULT_BLUEPRINTS = {
         bp_plasma_core: { name: 'Плазменный сердечник', dmg: 0.25, price: 120000, buy: true, rare: 'редкий', note: 'усиливает подачу энергии на орудия' },
