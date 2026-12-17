@@ -57,8 +57,9 @@
         const G = (typeof window !== 'undefined' && window.DarkSailGame) || (typeof globalThis !== 'undefined' && globalThis.DarkSailGame);
         if (G) {
             const sh = G.ship(cls || 'light', {});
-            const wEff = (typeof dirX === 'number' && typeof dirY === 'number')
-                ? Math.abs(G.windAlong(dirX, dirY)) : G.WIND_MAG;
+            const sea = (G.seasonFactor ? G.seasonFactor(Date.now() / 1000) : 1);
+            const wEff = ((typeof dirX === 'number' && typeof dirY === 'number')
+                ? Math.abs(G.windAlong(dirX, dirY)) : G.WIND_MAG) * sea;
             if (!(wEff > G.WIND_MAG * 0.02)) return 1e12;
             return G.timeForDistance(km, sh, wEff);
         }
@@ -121,7 +122,7 @@
                     const dx = ctx.to.x - ctx.from.x, dy = ctx.to.y - ctx.from.y;
                     const lenPx = Math.hypot(dx, dy) || 1;
                     const km = lenPx * KM_PER_PX;
-                    const wEff = Math.abs(G.windAlong(dx, dy));
+                    const wEff = Math.abs(G.windAlong(dx, dy)) * (G.seasonFactor ? G.seasonFactor(Date.now() / 1000) : 1);
                     if (wEff > G.WIND_MAG * 0.02) {
                         const durSec = legDurationSec(km, ctx.cls, dx, dy);
                         e = G.shareAt(km, G.ship(ctx.cls || 'light', {}), wEff, k * durSec);

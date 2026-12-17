@@ -217,6 +217,13 @@
     }
 
 
+    // Сезонный множитель ветра (годовая модуляция, 2D, ±51 %).
+    // Дата — реальная (Date.now), как и в PHP-зеркале motion_sail_season_factor(time()).
+    function sailSeasonFactor() {
+        if (typeof window === 'undefined' || !window.DarkSailGame || !window.DarkSailGame.seasonFactor) return 1;
+        return window.DarkSailGame.seasonFactor(Date.now() / 1000);
+    }
+
     // ---------- ПРОФИЛЬ ПОЛЁТА ----------
     // Скорость набирается и гасится линейно: путь = разгон + крейсер + торможение.
     // Возвращает времена фаз и функцию «доля пути по времени».
@@ -232,6 +239,7 @@
             if (typeof dirX === 'number' && typeof dirY === 'number') {
                 wEff = Math.abs(DG.windAlong(dirX, dirY));
             }
+            wEff *= sailSeasonFactor();
             if (!(wEff > DG.WIND_MAG * 0.02)) {
                 return { total: 1e12, tAcc: 5e11, tCruise: 0, sAcc: distKm / 2, sCruise: distKm / 2,
                          v: 0, wEff: 0, dist: distKm, sail: true, ship: sh, impossible: true };
@@ -398,9 +406,10 @@
             const DG = window.DarkSailGame;
             const artId = art || 'jet_scout';
             const sh = DG.ship(artId, shipSail(artId));
-            const wEff = (typeof dirX === 'number' && typeof dirY === 'number')
+            let wEff = (typeof dirX === 'number' && typeof dirY === 'number')
                 ? Math.abs(DG.windAlong(dirX, dirY))
                 : DG.WIND_MAG;
+            wEff *= sailSeasonFactor();
             if (!(wEff > DG.WIND_MAG * 0.02)) return 1e12;
             return DG.timeForDistance(km, sh, wEff);
         }
@@ -591,7 +600,7 @@
             if (typeof window !== 'undefined' && window.DarkSailGame) {
                 const DG = window.DarkSailGame;
                 const ddx = g.B.x - g.A.x, ddy = g.B.y - g.A.y;
-                const wE = Math.abs(DG.windAlong(ddx, ddy));
+                const wE = Math.abs(DG.windAlong(ddx, ddy)) * sailSeasonFactor();
                 if (wE > DG.WIND_MAG * 0.02) {
                     u = DG.shareAt(g.km, DG.ship(art, shipSail(art)), wE, el - P.load);
                 }
@@ -682,7 +691,7 @@
             u = k * k * (3 - 2 * k);
             if (typeof window !== 'undefined' && window.DarkSailGame) {
                 const DG = window.DarkSailGame;
-                const wE = Math.abs(DG.windAlong(dirX, dirY));
+                const wE = Math.abs(DG.windAlong(dirX, dirY)) * sailSeasonFactor();
                 if (wE > DG.WIND_MAG * 0.02) {
                     u = DG.shareAt(km, DG.ship(art, shipSail(art)), wE, el - P.load);
                 }
@@ -763,7 +772,7 @@
         let e = u * u * (3 - 2 * u);
         if (typeof window !== 'undefined' && window.DarkSailGame) {
             const DG = window.DarkSailGame;
-            const wE = Math.abs(DG.windAlong(bx - ax, by - ay));
+            const wE = Math.abs(DG.windAlong(bx - ax, by - ay)) * sailSeasonFactor();
             if (wE > DG.WIND_MAG * 0.02) {
                 e = DG.shareAt(km, DG.ship(art || 'ion_courier', shipSail(art || 'ion_courier')), wE, u * dur);
             }

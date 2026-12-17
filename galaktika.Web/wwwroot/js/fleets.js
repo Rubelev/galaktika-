@@ -86,7 +86,8 @@ function flightSeconds(distKm, rating, assists) {
         // Тёмный парус: ветер — единственный источник тяги. Манёвры (assists)
         // дают прирост эффективной скорости ветра, но не выше потолка 2D-ветра.
         const sh = fleetSail(rating);
-        const wEff = Math.min(G.WIND_MAG, G.WIND_MAG * assistsGain(assists));
+        const wCap0 = G.WIND_MAG * (G.seasonFactor ? G.seasonFactor(Date.now() / 1000) : 1);
+        const wEff = Math.min(wCap0, wCap0 * assistsGain(assists));
         return G.timeForDistance(Math.max(1, distKm), sh, wEff);
     }
     const d = Math.max(1, distKm * 1000);

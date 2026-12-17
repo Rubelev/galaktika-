@@ -52,3 +52,11 @@
 - **Сезон в ядре**: `profile(dist, ship, wEff, {seasonTime})` умножает wEff на `seasonFactor(seasonTime)`; `leg` больше не применяет сезон дважды (сначала windAlong без t). Проверка: 1 а.е. light static=18.94 сут, seasonTime=0 → 13.37 сут (ratio 0.706 = 1/1.512). В игре по умолчанию выключен.
 - **Карточка корабля**: добавлены «торможение 3.0 ч» и «тепло при v=0 2.6 ГВт» (jet_scout).
 - Живой Edge: selftest 17/17, spans новые, errors 0.
+
+
+## Дополнение 3 — сезон ВКЛЮЧЁН (17.12, вечер)
+
+- Сезонный множитель применён: `motion.js` (flightProfile, kinSec, shipPose/travelPose/curvePose), `motion-core.js` (legDurationSec, MOVE_TO pose), `fleets.js` (flightSeconds), `motion_core.php` (motion_sail_time, motion_sail_season_factor(time())). Дата — реальная (Date.now()/1000 = time()), клиент и сервер сходятся.
+- Живой Edge 17.12: factor 1.491; new spans: earth-mars 10.7, mars-jupiter 9.2, jupiter-saturn 38.9, earth-jupiter 18.1 сут; w_eff ~170.6–173.5 км/с; карточка: ветер 173.6, ускорение 1.50, торможение 4.3 ч, тепло 8.7 ГВт, Земля→Марс 10.5 сут.
+- PHP: 1 а.е. light 13.524 сут, fighter 11.947 сут (factor 1.4913), lint OK.
+- Матрица «Ветры Галактики» — базовая (без сезона, brake:false); для сезонной версии нужен пересчёт с brake:true и seasonTime.

@@ -101,10 +101,17 @@ function motion_sail_sacc($v, $a, $vw) {
 }
 // Время перелёта: разгон парусом до v_b + торможение манёвровым двигателем
 // (aMan, м/с²). 1:1 с dark-sail-game.js:profile().
+// Годовая модуляция ветра (2D, ±51 %) — 1:1 с dark-sail-game.js:seasonFactor().
+// Время — реальное time(), как и Date.now()/1000 на клиенте.
+function motion_sail_season_factor($tSec) {
+    $w = motion_sail_wind_mag();
+    return 1.0 + 2.0 * 29.8 / $w * cos(2.0 * M_PI * $tSec / 3.156e7);
+}
 function motion_sail_time($km, $cls, $dx, $dy) {
     $c = isset(MOTION_SAIL_CLS[$cls]) ? MOTION_SAIL_CLS[$cls] : MOTION_SAIL_CLS['light'];
     $full = motion_sail_wind_mag();
     $wEff = ($dx === null) ? $full : abs(motion_sail_wind_along($dx, $dy));
+    $wEff *= motion_sail_season_factor(time());
     if (!($wEff > $full * 0.02)) return 1e12;
     $a = motion_sail_a0($c['mass'], $c['share'], $wEff);
     $vw = $wEff * 1000.0;
