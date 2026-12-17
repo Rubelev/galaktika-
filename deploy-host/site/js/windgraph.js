@@ -64,6 +64,19 @@
             if (!now) now = { dep: t0, sec: travelSec(from, to, t0, art).sec };
             if (!best || arr < best.arr) best = { dep: s, arr: arr, sec: tr.sec, wait: s - t0, wStar: tr.wStar };
         }
+        if (!best) {
+            // грубый скан не нашёл окно — уплотняем шаг (адаптивная глубина)
+            for (let k = 0; k < 2 && !best; k++) {
+                const fine = st / (k === 0 ? 3 : 9);
+                for (let s = t0; s <= t0 + h * DAY; s += fine * DAY) {
+                    const tr = travelSec(from, to, s, art);
+                    if (!tr.ok) continue;
+                    const arr = s + tr.sec;
+                    if (!now) now = { dep: t0, sec: travelSec(from, to, t0, art).sec };
+                    if (!best || arr < best.arr) best = { dep: s, arr: arr, sec: tr.sec, wait: s - t0, wStar: tr.wStar };
+                }
+            }
+        }
         if (!best) return null;
         // адаптивное уточнение: локальный поиск вокруг лучшего грубого старта
         let half = st * DAY;
