@@ -87,6 +87,26 @@
         } catch (e) { return null; }
     }
 
+    // Чувствительность матожидания рейса к risk×, margin×, cargo× (Sobol 1-го порядка).
+    function expectedTripScaled(shipId, riskK, marginK, cargoK) {
+        var list = routesList(), s = shipDef(shipId);
+        if (!list.length || !s) return 0;
+        var cost = Math.round((s.cargo || 0) * cargoK * 12), power = (s.hull || 0) + (s.shield || 0);
+        var ev = 0;
+        list.forEach(function (r) {
+            var risk = Math.min(1, Math.max(0, r.risk * riskK));
+            ev += (power < 120 ? ((1 - risk) * cost * r.margin * marginK - risk * 0.5 * cost) : cost * r.margin * marginK) / list.length;
+        });
+        return ev;
+    }
+    function sensitivity(shipId, N, seed) {
+        if (typeof MonteCarlo === 'undefined') return null;
+        var r = MonteCarlo.sobolFirst(function (x) { return expectedTripScaled(shipId, x[0], x[1], x[2]); },
+            [[0.5, 1.5], [0.9, 1.1], [0.9, 1.1]], N || 2000, seed || 1);
+        r.names = ['risk×', 'margin×', 'cargo×'];
+        return r;
+    }
+
     // Полный Монте-Карло: все корабли SHIPS с трюмом.
     function fullEconomyMC(N, seed) {
         var S = null;
@@ -101,6 +121,6 @@
         return out;
     }
 
-    if (typeof window !== 'undefined') window.EconAnalysis = { trip: trip, tripMonteCarlo: tripMonteCarlo, expectedTrip: expectedTrip, factoryLP: factoryLP, fullEconomyMC: fullEconomyMC };
-    if (typeof module === 'object' && module.exports) module.exports = { trip: trip, tripMonteCarlo: tripMonteCarlo, expectedTrip: expectedTrip, factoryLP: factoryLP, fullEconomyMC: fullEconomyMC };
+    if (typeof window !== 'undefined') window.EconAnalysis = { trip: trip, tripMonteCarlo: tripMonteCarlo, expectedTrip: expectedTrip, factoryLP: factoryLP, fullEconomyMC: fullEconomyMC, sensitivity: sensitivity };
+    if (typeof module === 'object' && module.exports) module.exports = { trip: trip, tripMonteCarlo: tripMonteCarlo, expectedTrip: expectedTrip, factoryLP: factoryLP, fullEconomyMC: fullEconomyMC, sensitivity: sensitivity };
 })();
