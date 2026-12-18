@@ -8408,47 +8408,15 @@ function updateCivilTraffic() {
             continue;
         }
         if (it.kind === 'belt') {
-            // Цикл: добыча на поясе -> рейс с грузом к планете -> разгрузка -> обратно.
-            // Линия маршрута появляется ТОЛЬКО когда борт везёт ресурс.
-            const MINE = 800;
-            // Рейс не быстрее 1 px за 45 игровых секунд: FLY считается от расстояния,
-            // иначе борт пролетал ~270 px за 420 с (29 px/45с) — пояс «летал» в 30 раз быстрее.
-            const dest0 = it.destId || 'earth';
-            const P0 = planetPoint(dest0);
-            const beltP0 = { x: Math.cos((t / (it.beltPeriod || 60000) + (it.phase || 0)) * Math.PI * 2) * it.radius,
-                             y: Math.sin((t / (it.beltPeriod || 60000) + (it.phase || 0)) * Math.PI * 2) * it.radius };
-            const distPx0 = P0 ? Math.hypot(P0.x - beltP0.x, P0.y - beltP0.y) : 0;
-            // ФИЗИКА: время рейса = кинематика грузового класса
-            const beltKm = distPx0 * 808649;
-            const FLY = (window.Motion && window.Motion.kinSec)
-                ? Math.max(60, Math.round(window.Motion.kinSec(beltKm, 'hauler')))
-                : Math.max(420, Math.round(distPx0 * 45 / 60) * 60);
-            const CYCLE = MINE + FLY + 600;
-            const tm = ((t) + (it.phase || 0) * 300) % CYCLE;
-            // период обхода пояса — из правила «не быстрее 1 px за 45 с»:
-            // 2πR / (1/45) = 2πR·45 секунд. Было 2400 с → 2,14 c.
-            const beltPeriod = Math.max(2400, 2 * Math.PI * Math.abs(it.radius || 200) * 45);
-            const a = (t / beltPeriod + (it.phase || 0)) * Math.PI * 2;
-            const beltP = { x: Math.cos(a) * it.radius, y: Math.sin(a) * it.radius };
-            const destId = it.destId || (it.targetId = it.targetId || (Math.random() < 0.5 ? 'earth' : 'mars'));
+            const _pp = (typeof CivilPose !== 'undefined' && CivilPose.compute) ? CivilPose.compute(it, simulatedTime) : null;
+            if (!_pp) continue;
+            const bx = _pp.x, by = _pp.y, heading = _pp.ang;
+            const carrying = _pp.carrying, unloading = _pp.unloading;
+            const destId = it.destId || it.targetId || 'earth';
             const P = planetPoint(destId);
-            let bx = beltP.x, by = beltP.y, heading = 0, carrying = false, unloading = false;
-            if (P && tm >= MINE && tm < MINE + FLY) {
-                carrying = true;
-                const k = Math.min(1, (tm - MINE) / FLY);
-                const e = k * k * (3 - 2 * k);
-                const tx = P.x - (P.x / (Math.hypot(P.x, P.y) || 1)) * 12;
-                const ty = P.y - (P.y / (Math.hypot(P.x, P.y) || 1)) * 12;
-                bx = beltP.x + (tx - beltP.x) * e;
-                by = beltP.y + (ty - beltP.y) * e;
-                heading = Math.atan2(ty - beltP.y, tx - beltP.x) * 180 / Math.PI + 90;
-            } else if (P && tm >= MINE + FLY) {
-                // разгрузка у планеты: линия уже не нужна
-                unloading = true;
-                const d = Math.hypot(P.x, P.y) || 1;
-                bx = P.x - (P.x / d) * 12;
-                by = P.y - (P.y / d) * 12;
-            }
+            const beltPeriod = Math.max(2400, 2 * Math.PI * Math.abs(it.radius || 200) * 45);
+            const ab = (t / beltPeriod + (it.phase || 0)) * Math.PI * 2;
+            const beltP = { x: Math.cos(ab) * it.radius, y: Math.sin(ab) * it.radius };
             // путь
             if (!it.routeSvg) {
                 const scene = document.querySelector('.solar-system');
