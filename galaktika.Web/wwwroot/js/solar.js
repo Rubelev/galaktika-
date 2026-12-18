@@ -7612,7 +7612,13 @@ function updateFleetTraffic() {
                 used.add(idx);
                 it.shipIndex = idx;
             }
-            const ps = window.Motion.shipPose(it.shipIndex, simulatedTime);
+            let ps = null;
+            try {
+                if (window.__ocObj) for (let oi = 0; oi < window.__ocObj.length; oi++) {
+                    if (window.__ocObj[oi].id === 'ring:' + it.shipIndex) { ps = window.__ocObj[oi].pose; break; }
+                }
+            } catch (e) {}
+            if (!ps) ps = window.Motion.shipPose(it.shipIndex, simulatedTime);
             if (!ps) return;
             // визуальный развод: два борта с одинаковой фазой не должны слипаться
             const off = (it.shipIndex % 12) * 0.7;
@@ -8874,6 +8880,7 @@ function animate() {
         const currentDays = (simulatedTime - EPOCH_MS) / DAY_MS;
         // Каждый кадр: только то, что двигается на экране.
         calculateAngles(currentDays);
+        try { window.__ocObj = window.ObjectCenter ? window.ObjectCenter.objects(simulatedTime) : null; } catch (e) { window.__ocObj = null; }
         updateTraffic(realDelta);
         updateFleetDots();
         updateTradeTraffic(); updatePortalTraffic(); updateFleetTraffic(); updateFleetRoutes(); updateShipsUnified();
