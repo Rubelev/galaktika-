@@ -70,6 +70,23 @@
         return ev;
     }
 
-    if (typeof window !== 'undefined') window.EconAnalysis = { trip: trip, tripMonteCarlo: tripMonteCarlo, expectedTrip: expectedTrip };
-    if (typeof module === 'object' && module.exports) module.exports = { trip: trip, tripMonteCarlo: tripMonteCarlo, expectedTrip: expectedTrip };
+    // ЛП по реальным FACTORIES: max суммарного выпуска/сек при бюджете и стали.
+    function factoryLP(credits, steel) {
+        try {
+            if (typeof FACTORIES === 'undefined' || typeof Leontief === 'undefined') return null;
+            const keys = Object.keys(FACTORIES);
+            const c = keys.map(k => FACTORIES[k].per / FACTORIES[k].every);   // выпуск/сек
+            const A = [keys.map(k => FACTORIES[k].cost), keys.map(k => FACTORIES[k].steel)];
+            const res = Leontief.solveLP(c, A, [credits, steel]);
+            if (!res || res.status !== 'optimal') return res;
+            return {
+                status: res.status, value: res.value, duals: res.duals,
+                plan: keys.map((k, i) => ({ factory: k, name: FACTORIES[k].name, level: res.x[i],
+                                            outPerSec: c[i] * res.x[i] }))
+            };
+        } catch (e) { return null; }
+    }
+
+    if (typeof window !== 'undefined') window.EconAnalysis = { trip: trip, tripMonteCarlo: tripMonteCarlo, expectedTrip: expectedTrip, factoryLP: factoryLP };
+    if (typeof module === 'object' && module.exports) module.exports = { trip: trip, tripMonteCarlo: tripMonteCarlo, expectedTrip: expectedTrip, factoryLP: factoryLP };
 })();
