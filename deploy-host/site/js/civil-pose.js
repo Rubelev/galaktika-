@@ -17,7 +17,7 @@
 
     function compute(it, tMs) {
         var k = it && it.kind;
-        if (k !== 'platform' && k !== 'gas' && k !== 'colony' && k !== 'pirate') return null;
+        if (k !== 'platform' && k !== 'gas' && k !== 'colony' && k !== 'pirate' && k !== 'belt') return null;
         var PN = (typeof planetNodes !== 'undefined') ? planetNodes : null;
         if (!PN) return null;
         var sc = (typeof timeScale === 'number' && timeScale > 0) ? timeScale : 1;
@@ -75,6 +75,39 @@
                 }
             }
             return { x: pxp, y: pyp, ang: head, carrying: carrying, feast: feast, delivering: delivering };
+        }
+
+        if (k === 'belt') {
+            var MINE = 800;
+            var P0 = planetPoint(it.destId || 'earth');
+            var bp0 = { x: Math.cos((t / (it.beltPeriod || 60000) + (it.phase || 0)) * Math.PI * 2) * it.radius,
+                        y: Math.sin((t / (it.beltPeriod || 60000) + (it.phase || 0)) * Math.PI * 2) * it.radius };
+            var distPx0 = P0 ? Math.hypot(P0.x - bp0.x, P0.y - bp0.y) : 0;
+            var beltKm = distPx0 * 808649;
+            var FLY = (window.Motion && window.Motion.kinSec) ? Math.max(60, Math.round(window.Motion.kinSec(beltKm, 'hauler')))
+                        : Math.max(420, Math.round(distPx0 * 45 / 60) * 60);
+            var CYCLE = MINE + FLY + 600;
+            var tm = (t + (it.phase || 0) * 300) % CYCLE;
+            var beltPeriod = Math.max(2400, 2 * Math.PI * Math.abs(it.radius || 200) * 45);
+            var ab = (t / beltPeriod + (it.phase || 0)) * Math.PI * 2;
+            var beltP = { x: Math.cos(ab) * it.radius, y: Math.sin(ab) * it.radius };
+            var destId = it.destId || (it.targetId = it.targetId || (Math.random() < 0.5 ? 'earth' : 'mars'));
+            var P = planetPoint(destId);
+            var bx = beltP.x, by = beltP.y, hd = 0, carrying = false, unloading = false;
+            if (P && tm >= MINE && tm < MINE + FLY) {
+                carrying = true;
+                var kk = Math.min(1, (tm - MINE) / FLY);
+                var ee = kk * kk * (3 - 2 * kk);
+                var dd = Math.hypot(P.x, P.y) || 1;
+                var tx = P.x - (P.x / dd) * 12, ty = P.y - (P.y / dd) * 12;
+                bx = beltP.x + (tx - beltP.x) * ee; by = beltP.y + (ty - beltP.y) * ee;
+                hd = Math.atan2(ty - beltP.y, tx - beltP.x) * 180 / Math.PI + 90;
+            } else if (P && tm >= MINE + FLY) {
+                unloading = true;
+                var dd2 = Math.hypot(P.x, P.y) || 1;
+                bx = P.x - (P.x / dd2) * 12; by = P.y - (P.y / dd2) * 12;
+            }
+            return { x: bx, y: by, ang: hd, carrying: carrying, unloading: unloading };
         }
 
         var cx, cy;
