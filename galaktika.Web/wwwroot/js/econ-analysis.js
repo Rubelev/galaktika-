@@ -87,6 +87,20 @@
         } catch (e) { return null; }
     }
 
-    if (typeof window !== 'undefined') window.EconAnalysis = { trip: trip, tripMonteCarlo: tripMonteCarlo, expectedTrip: expectedTrip, factoryLP: factoryLP };
-    if (typeof module === 'object' && module.exports) module.exports = { trip: trip, tripMonteCarlo: tripMonteCarlo, expectedTrip: expectedTrip, factoryLP: factoryLP };
+    // Полный Монте-Карло: все корабли SHIPS с трюмом.
+    function fullEconomyMC(N, seed) {
+        var S = null;
+        try { if (typeof SHIPS !== 'undefined') S = SHIPS; } catch (e) {}
+        if (!S && typeof window !== 'undefined') S = window.SHIPS;
+        if (!S) return null;
+        var out = {};
+        Object.keys(S).forEach(function (id) {
+            if (!S[id] || !S[id].cargo) return;
+            out[id] = tripMonteCarlo(id, N || 20000, seed || 42);
+        });
+        return out;
+    }
+
+    if (typeof window !== 'undefined') window.EconAnalysis = { trip: trip, tripMonteCarlo: tripMonteCarlo, expectedTrip: expectedTrip, factoryLP: factoryLP, fullEconomyMC: fullEconomyMC };
+    if (typeof module === 'object' && module.exports) module.exports = { trip: trip, tripMonteCarlo: tripMonteCarlo, expectedTrip: expectedTrip, factoryLP: factoryLP, fullEconomyMC: fullEconomyMC };
 })();
