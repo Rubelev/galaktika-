@@ -8258,6 +8258,15 @@ function updateCivilTraffic() {
             }
         }
         let cx = 0, cy = 0;
+        // ЕДИНЫЙ ЦЕНТР: platform/gas/colony — чистые pose(tMs) из civil-pose.js
+        if (it.kind === 'platform' || it.kind === 'gas' || it.kind === 'colony') {
+            const _cp = (typeof CivilPose !== 'undefined' && CivilPose.compute) ? CivilPose.compute(it, simulatedTime) : null;
+            if (_cp) {
+                it.el.style.display = (Math.hypot(_cp.x, _cp.y) > maxOrbitRadius * 1.05) ? 'none' : '';
+                if (!scenePublish(civilId(it), it.el, { x: _cp.x, y: _cp.y, ang: _cp.ang })) legacyPose(it.el, _cp.x, _cp.y, _cp.ang);
+                continue;
+            }
+        }
         if (it.kind === 'platform') {
             const n = planetNodes[it.planetIndex];
             if (!n) continue;
