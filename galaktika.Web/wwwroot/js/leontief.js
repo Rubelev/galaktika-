@@ -95,7 +95,10 @@
         }
         var x = new Array(n).fill(0);
         for (var r3 = 0; r3 < m; r3++) if (basis[r3] < n) x[basis[r3]] = T[r3][cols - 1];
-        return { status: 'optimal', x: x, value: T[m][cols - 1] };
+        // теневые цены: коэффициенты при slack-переменных в оптимальной строке
+        var duals = [];
+        for (var kd = 0; kd < m; kd++) duals.push(T[m][n + kd]);
+        return { status: 'optimal', x: x, value: T[m][cols - 1], duals: duals };
     }
 
     return { leontiefMatrix: leontiefMatrix, inverse: inverse, leontief: leontief, solveLP: solveLP };
