@@ -42,6 +42,17 @@
                 }
             }
         } catch (e2) {}
+        // существующий SHIP_REGISTRY (единый реестр бортов): pose(simulatedTime) — чистые
+        try {
+            if (w.__shipRegistry && w.__shipRegistry.forEach) {
+                w.__shipRegistry.forEach(function (rec, id) {
+                    var pp = null;
+                    try { pp = rec.pose(t); } catch (e3) { pp = null; }
+                    if (pp) out.push({ id: 'ship:' + id, kind: 'ship', art: pp.art || '',
+                                       title: (rec.el && rec.el.title) || '', pose: pp });
+                });
+            }
+        } catch (e4) {}
         return out;
     }
     var api = { objects: objects };
