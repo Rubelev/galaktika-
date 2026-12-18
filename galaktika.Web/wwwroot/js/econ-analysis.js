@@ -1,0 +1,75 @@
+// ============================================================================
+//  ECON-ANALYSIS.JS — Монте-Карло на РЕАЛЬНЫХ данных игры.
+//
+//  Модель рейса (1:1 с startTrip/tickTrips в solar.js):
+//    cost = SHIPS[shipId].cargo * 12; маршрут — случайный из ROUTES_TRADE;
+//    if (random < risk && hull+shield < 120) → потеря 0.5·cost;
+//    иначе прибыль = round(cost · margin).
+//
+//  EconAnalysis.tripMonteCarlo(shipId, N, seed) → статистика прибыли за N рейсов.
+// ============================================================================
+(function () {
+    'use strict';
+
+    function routesList() {
+        if (typeof ROUTES_TRADE !== 'undefined' && ROUTES_TRADE && ROUTES_TRADE.length) return ROUTES_TRADE;
+        if (typeof window !== 'undefined' && window.ROUTES_TRADE) return window.ROUTES_TRADE;
+        return [];
+    }
+    function shipDef(shipId) {
+        try { if (typeof SHIPS !== 'undefined' && SHIPS[shipId]) return SHIPS[shipId]; } catch (e) {}
+        if (typeof window !== 'undefined' && window.SHIPS && window.SHIPS[shipId]) return window.SHIPS[shipId];
+        return null;
+    }
+
+    // Один рейс. rng() — равномерное [0,1).
+    function trip(shipId, rng) {
+        const list = routesList(), s = shipDef(shipId);
+        if (!list.length || !s) return null;
+        const r = list[Math.floor(rng() * list.length)];
+        const cost = Math.round((s.cargo || 0) * 12);
+        const power = (s.hull || 0) + (s.shield || 0);
+        const attacked = rng() < r.risk;
+        let profit;
+        if (attacked && power < 120) profit = -Math.round(cost * 0.5);
+        else profit = Math.round(cost * r.margin);
+        return { profit: profit, attacked: attacked, route: r.id };
+    }
+
+    // Монте-Карло: N независимых рейсов.
+    function tripMonteCarlo(shipId, N, seed) {
+        const rng = MonteCarlo.rng(seed || 1);
+        const out = new Array(N), byRoute = {};
+        for (let i = 0; i < N; i++) {
+            const x = trip(shipId, rng);
+            if (!x) return null;
+            out[i] = x.profit;
+            (byRoute[x.route] = byRoute[x.route] || []).push(x.profit);
+        }
+        const st = MonteCarlo.stats(out);
+        const loss = out.filter(v => v < 0).length / N;
+        const rr = {};
+        Object.keys(byRoute).forEach(k => { rr[k] = { n: byRoute[k].length, mean: MonteCarlo.stats(byRoute[k]).mean }; });
+        return {
+            shipId: shipId, N: N, mean: st.mean, sd: st.sd, se: st.se, ci95: st.ci95,
+            pLoss: loss, q05: MonteCarlo.quantile(out, 0.05), q50: MonteCarlo.quantile(out, 0.5),
+            q95: MonteCarlo.quantile(out, 0.95), min: st.min, max: st.max, byRoute: rr
+        };
+    }
+
+    // Теоретическое матожидание одного рейса (для сверки с Монте-Карло).
+    function expectedTrip(shipId) {
+        const list = routesList(), s = shipDef(shipId);
+        if (!list.length || !s) return null;
+        const cost = Math.round((s.cargo || 0) * 12), power = (s.hull || 0) + (s.shield || 0);
+        let ev = 0;
+        list.forEach(r => {
+            const p = power < 120 ? ((1 - r.risk) * cost * r.margin - r.risk * 0.5 * cost) : cost * r.margin;
+            ev += p / list.length;
+        });
+        return ev;
+    }
+
+    if (typeof window !== 'undefined') window.EconAnalysis = { trip: trip, tripMonteCarlo: tripMonteCarlo, expectedTrip: expectedTrip };
+    if (typeof module === 'object' && module.exports) module.exports = { trip: trip, tripMonteCarlo: tripMonteCarlo, expectedTrip: expectedTrip };
+})();
