@@ -860,6 +860,18 @@
         };
     }
 
+    // Планирование пути через временной граф (WindGraph.earliest): выбор
+    // последовательности узлов с учётом сезонных окон.
+    function planRoute(from, to, tMs) {
+        try {
+            if (typeof window === 'undefined' || !window.WindGraph) return null;
+            const t = (tMs === undefined ? Date.now() : tMs) / 1000;
+            const e = window.WindGraph.earliest(from, to, t, { horizonDays: 730, stepDays: 15 });
+            if (!e) return null;
+            return { from: from, to: to, days: e.days, arrive: e.arrive, path: e.path || [] };
+        } catch (err) { return null; }
+    }
+
     window.Motion = {
         TABLES: TABLES,
         now: now, setTime: setTime, advance: advance,
@@ -870,7 +882,7 @@
         shipSpeed: shipSpeed,
         PHYS: PHYS,
         kinSec: kinSec,
-        routePose: routePose,
+        routePose: routePose, planRoute: planRoute,
         shipPose: shipPose,
         flightProfile: flightProfile,
         segmentPose: simpleSegmentPose,
