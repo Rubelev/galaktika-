@@ -30,6 +30,18 @@
             try { q = M.shipPose(i, t); } catch (e) { q = null; }
             if (q) out.push({ id: 'ring:' + i, kind: 'ring', art: q.art, title: 'кольцо ' + i, pose: q });
         }
+        // гражданский трафик: позы уже считает updateCivilTraffic и кладёт в __poseCache
+        // (id = civil-N). Это ещё не чистые pose(t), а снимок текущего кадра.
+        try {
+            if (typeof civilItems !== 'undefined' && w.__poseCache) {
+                for (var ci = 0; ci < civilItems.length; ci++) {
+                    var pp = w.__poseCache.get('civil-' + ci);
+                    if (pp) out.push({ id: 'civil:' + ci, kind: 'civil', art: pp.art || '',
+                                       title: (civilItems[ci].el && civilItems[ci].el.title) || '',
+                                       pose: { x: pp.x, y: pp.y, ang: pp.ang, opacity: pp.opacity, phase: 'civil' } });
+                }
+            }
+        } catch (e2) {}
         return out;
     }
     var api = { objects: objects };
