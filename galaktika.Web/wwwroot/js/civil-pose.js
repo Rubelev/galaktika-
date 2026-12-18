@@ -17,7 +17,7 @@
 
     function compute(it, tMs) {
         var k = it && it.kind;
-        if (k !== 'platform' && k !== 'gas' && k !== 'colony') return null;
+        if (k !== 'platform' && k !== 'gas' && k !== 'colony' && k !== 'pirate') return null;
         var PN = (typeof planetNodes !== 'undefined') ? planetNodes : null;
         if (!PN) return null;
         var sc = (typeof timeScale === 'number' && timeScale > 0) ? timeScale : 1;
@@ -38,6 +38,45 @@
             return { x: baseX + Math.cos(angP) * pr, y: baseY + Math.sin(angP) * pr,
                      ang: angP * 180 / Math.PI + 90 };
         }
+        if (k === 'pirate') {
+            // геометрия пирата — без побочек (notify/loot/routeEl остаются в updateCivilTraffic)
+            var RAID = 700, HOME = 380, FEAST = 260, DELIVER = 420, CYCLE = RAID + HOME + FEAST + DELIVER;
+            var tm = (t + (it.phase || 0) * 500) % CYCLE;
+            var base = planetPoint('jupiter');
+            if (!base) return null;
+            var d = Math.hypot(base.x, base.y) || 1;
+            var homeP = { x: base.x + (base.x / d) * 26, y: base.y + (base.y / d) * 26 };
+            var targets = ['earth', 'mars', 'saturn'];
+            var victim = planetPoint(targets[(it.idx || 0) % targets.length]);
+            var pxp = homeP.x, pyp = homeP.y, head = 0, carrying = false, feast = false, delivering = false;
+            if (victim && tm < RAID) {
+                var ap = (t / 300 + (it.phase || 0)) * Math.PI * 2;
+                var rp = 22 + (it.idx || 0) * 4;
+                pxp = victim.x + Math.cos(ap) * rp; pyp = victim.y + Math.sin(ap) * rp;
+                head = ap * 180 / Math.PI + 90;
+            } else if (tm < RAID + HOME) {
+                carrying = true;
+                var kp = Math.min(1, (tm - RAID) / HOME);
+                var ep = kp * kp * (3 - 2 * kp);
+                var fromp = victim || homeP;
+                pxp = fromp.x + (homeP.x - fromp.x) * ep; pyp = fromp.y + (homeP.y - fromp.y) * ep;
+                head = Math.atan2(homeP.y - fromp.y, homeP.x - fromp.x) * 180 / Math.PI + 90;
+            } else if (tm < RAID + HOME + FEAST) {
+                feast = true;
+            } else {
+                delivering = true;
+                var buyerId = ((it.idx || 0) % 2 === 0) ? 'earth' : 'mars';
+                var buyer = planetPoint(buyerId);
+                if (buyer) {
+                    var kd = Math.min(1, (tm - RAID - HOME - FEAST) / DELIVER);
+                    var ed = kd * kd * (3 - 2 * kd);
+                    pxp = homeP.x + (buyer.x - homeP.x) * ed; pyp = homeP.y + (buyer.y - homeP.y) * ed;
+                    head = Math.atan2(buyer.y - homeP.y, buyer.x - homeP.x) * 180 / Math.PI + 90;
+                }
+            }
+            return { x: pxp, y: pyp, ang: head, carrying: carrying, feast: feast, delivering: delivering };
+        }
+
         var cx, cy;
         if (k === 'gas') {
             var MN = (typeof moonNodes !== 'undefined') ? moonNodes : [];
