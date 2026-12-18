@@ -8332,62 +8332,29 @@ function updateCivilTraffic() {
             const RAID = 700, HOME = 380, FEAST = 260, DELIVER = 420;
             const CYCLE = RAID + HOME + FEAST + DELIVER;
             const tm = ((t) + (it.phase || 0) * 500) % CYCLE;
-            const LOOT = ['артефакт «Клинок Ро»', 'контейнер чипов', 'ящик редкозёма', 'капсула с данными'];
             const cycleNo = Math.floor(((t) + (it.phase || 0) * 500) / CYCLE);
+            const LOOT = ['артефакт «Клинок Ро»', 'контейнер чипов', 'ящик редкозёма', 'капсула с данными'];
             const base = planetPoint('jupiter');
             if (!base) continue;
             const d = Math.hypot(base.x, base.y) || 1;
             const homeP = { x: base.x + (base.x / d) * 26, y: base.y + (base.y / d) * 26 };
             const targets = ['earth', 'mars', 'saturn'];
             const victim = planetPoint(targets[(it.idx || 0) % targets.length]);
-            let px = homeP.x, py = homeP.y, heading = 0, carrying = false, feast = false, delivering = false;
-            if (victim && tm < RAID) {
-                // набег: крадётся у жертвы по малой орбите
-                const a = (t / 300 + (it.phase || 0)) * Math.PI * 2;
-                const r = 22 + (it.idx || 0) * 4;
-                px = victim.x + Math.cos(a) * r;
-                py = victim.y + Math.sin(a) * r;
-                heading = a * 180 / Math.PI + 90;
-            } else if (tm < RAID + HOME) {
-                // домой с добычей: линия маршрута видна
-                carrying = true;
-                const k = Math.min(1, (tm - RAID) / HOME);
-                const e = k * k * (3 - 2 * k);
-                const from = victim || homeP;
-                px = from.x + (homeP.x - from.x) * e;
-                py = from.y + (homeP.y - from.y) * e;
-                heading = Math.atan2(homeP.y - from.y, homeP.x - from.x) * 180 / Math.PI + 90;
-            } else if (tm < RAID + HOME + FEAST) {
-                // ПИР: пират выставляет награбленное на рынок
-                feast = true;
-                if (it.listedCycle !== cycleNo) {
-                    it.listedCycle = cycleNo;
-                    it.loot = LOOT[(cycleNo + (it.idx || 0)) % LOOT.length];
-                    it.listed = true;
-                    it.sold = ((cycleNo + (it.idx || 0)) % 2) === 0;   // половина лотов уходит
-                    if (typeof notify === 'function') {
-                        notify('🏴‍☠️ Пират выставил на рынок: ' + it.loot);
-                    }
-                    if (it.sold && typeof notify === 'function') {
-                        setTimeout(function () {
-                            notify('📦 Лот пирата куплен: ' + it.loot + ' — идёт доставка');
-                        }, 400);
-                    }
-                }
-            } else {
-                // ДОСТАВКА проданного лота: от базы пирата к покупателю
-                delivering = true;
-                const buyerId = (it.idx || 0) % 2 === 0 ? 'earth' : 'mars';
-                const buyer = planetPoint(buyerId);
-                if (buyer) {
-                    const k = Math.min(1, (tm - RAID - HOME - FEAST) / DELIVER);
-                    const e = k * k * (3 - 2 * k);
-                    px = homeP.x + (buyer.x - homeP.x) * e;
-                    py = homeP.y + (buyer.y - homeP.y) * e;
-                    heading = Math.atan2(buyer.y - homeP.y, buyer.x - homeP.x) * 180 / Math.PI + 90;
-                    it.deliverTo = buyerId;
-                }
+            const _pp = (typeof CivilPose !== 'undefined' && CivilPose.compute) ? CivilPose.compute(it, simulatedTime) : null;
+            if (!_pp) continue;
+            let px = _pp.x, py = _pp.y, heading = _pp.ang;
+            let carrying = _pp.carrying, feast = _pp.feast, delivering = _pp.delivering;
+            if (feast && it.listedCycle !== cycleNo) {
+                it.listedCycle = cycleNo;
+                it.loot = LOOT[(cycleNo + (it.idx || 0)) % LOOT.length];
+                it.listed = true;
+                it.sold = ((cycleNo + (it.idx || 0)) % 2) === 0;
+                if (typeof notify === 'function') notify('🏴‍☠️ Пират выставил на рынок: ' + it.loot);
+                if (it.sold && typeof notify === 'function') setTimeout(function () {
+                    notify('📦 Лот пирата куплен: ' + it.loot + ' — идёт доставка');
+                }, 400);
             }
+            if (delivering) it.deliverTo = ((it.idx || 0) % 2 === 0) ? 'earth' : 'mars';
             if (!it.routeEl) {
                 if (!window.__pirateSvg) {
                     const scene = document.querySelector('.solar-system');
